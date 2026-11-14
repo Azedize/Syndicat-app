@@ -24,6 +24,7 @@ import { useColors } from "@/hooks/useColors";
 import { actions as actionsApi, type ApiUnionAction } from "@/features/community/api";
 import { useToast } from "@/context/ToastContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { formatDay } from "@/lib/formatDay";
 
 type ActionType = ApiUnionAction["type"];
 type ActionStatus = ApiUnionAction["status"];
@@ -43,6 +44,12 @@ const STATUS_CONFIG: Record<ActionStatus, { labelKey: string; color: string }> =
   cancelled: { labelKey: "actStatusCancelled", color: "#C8323C" },
 };
 
+// Values written by older versions or the demo data (campagne, reunion, evenement, in_progress)
+// must not crash the screen: they get a neutral colour and their own label.
+const LEGACY_TYPE_KEYS: Record<string, string> = { campagne: "actTypeCampaign", reunion: "actTypeMeeting", evenement: "actTypeEvent" };
+const typeOf = (k: string) => TYPE_CONFIG[k as ActionType] ?? { labelKey: LEGACY_TYPE_KEYS[k] ?? k, color: "#6A6680", icon: "flag" as const };
+const statusOf = (k: string) => STATUS_CONFIG[k as ActionStatus] ?? (k === "in_progress" ? STATUS_CONFIG.active : { labelKey: k, color: "#6A6680" });
+
 export default function ActionsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -57,7 +64,7 @@ export default function ActionsScreen() {
 
   const isAdmin = user?.role === "super_admin" || user?.role === "syndicate_admin";
   const { showToast } = useToast();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   // ── Fetch actions ────────────────────────────────────────────────────────────
   const { data, isLoading, isError, refetch, isRefetching } = useQuery({
@@ -258,8 +265,8 @@ export default function ActionsScreen() {
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); }} tintColor="#5A4AD6" />}
           renderItem={({ item: a }) => {
-            const type = TYPE_CONFIG[a.type];
-            const status = STATUS_CONFIG[a.status];
+            const type = typeOf(a.type);
+            const status = statusOf(a.status);
             const participationPct = a.participantsTarget > 0 ? (a.participantsConfirmed / a.participantsTarget) * 100 : 100;
 
             return (
@@ -293,7 +300,7 @@ export default function ActionsScreen() {
                 <View style={styles.cardMeta}>
                   <View style={styles.metaItem}>
                     <Feather name="calendar" size={11} color={colors.mutedForeground} />
-                    <Text style={[styles.metaText, { color: colors.mutedForeground }]}>{a.date}</Text>
+                    <Text style={[styles.metaText, { color: colors.mutedForeground }]}>{formatDay(lang, a.date)}</Text>
                   </View>
                   {a.location && (
                     <View style={styles.metaItem}>
@@ -354,8 +361,8 @@ export default function ActionsScreen() {
       <Modal visible={!!selectedAction} animationType="slide" presentationStyle="pageSheet">
         {selectedAction && (() => {
           const a = selectedAction;
-          const type = TYPE_CONFIG[a.type];
-          const status = STATUS_CONFIG[a.status];
+          const type = typeOf(a.type);
+          const status = statusOf(a.status);
           return (
             <View style={[styles.modal, { backgroundColor: colors.background }]}>
               <View style={[styles.modalHeader, { backgroundColor: type.color }]}>
@@ -409,7 +416,7 @@ export default function ActionsScreen() {
                 {/* Info card */}
                 <View style={[styles.infoCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   {([
-                    { icon: "calendar" as const,  label: t("actModalDate"), value: a.date },
+                    { icon: "calendar" as const,  label: t("actModalDate"), value: formatDay(lang, a.date) },
                     ...(a.location ? [{ icon: "map-pin" as const, label: t("actModalLocation"), value: a.location }] : []),
                     { icon: "user" as const, label: t("actModalOrganizer"), value: a.organizer },
                     ...(a.participantsTarget > 0 ? [{ icon: "users" as const, label: t("actModalParticipants"), value: `${a.participantsConfirmed.toLocaleString()} ${t("actConfirmed")} / ${a.participantsTarget.toLocaleString()} ${t("actTarget")}` }] : []),
@@ -448,7 +455,7 @@ export default function ActionsScreen() {
                     <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t("actSectionUpdates")}</Text>
                     {a.updates.map((u, i) => (
                       <View key={i} style={[styles.updateCard, { backgroundColor: colors.card, borderLeftColor: type.color, borderColor: colors.border }]}>
-                        <Text style={[styles.updateDate, { color: type.color }]}>{u.date}</Text>
+                        <Text style={[styles.updateDate, { color: type.color }]}>{formatDay(lang, u.date)}</Text>
                         <Text style={[styles.updateText, { color: colors.foreground }]}>{u.text}</Text>
                       </View>
                     ))}

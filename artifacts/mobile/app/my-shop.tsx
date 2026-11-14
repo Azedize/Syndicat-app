@@ -203,7 +203,7 @@ function formatMAD(price: string | number | null | undefined, lang: LangCode): s
   const n = Number(price ?? 0);
   if (isNaN(n)) return "0";
   try {
-    const locale = lang === "ar" ? "ar-MA" : lang === "es" ? "es-MA" : lang === "en" ? "en-MA" : "fr-MA";
+    const locale = lang === "ar" ? "ar-MA" : lang === "es" ? "es" : lang === "en" ? "en-MA" : "fr-MA";
     return n.toLocaleString(locale, { maximumFractionDigits: 2 });
   } catch { return String(Math.round(n)); }
 }

@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
+import { lotTypeLabel } from "@/lib/lotType";
 import { useLanguage } from "@/context/LanguageContext";
 import { useToast } from "@/context/ToastContext";
 import { useColors } from "@/hooks/useColors";
@@ -103,7 +104,7 @@ const S = {
 function LotDetailInner() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const L = lang as Lang;
   const tr = (k: keyof typeof S) => S[k][L] ?? S[k].fr;
   const { showToast } = useToast();
@@ -337,7 +338,7 @@ function LotDetailInner() {
         <View style={card}>
           <Text style={[styles.section, { color: colors.foreground }]}>{tr("identity")}</Text>
           <Row label={tr("building")} value={data.building?.name} />
-          <Row label={tr("type")} value={lot.type} />
+          <Row label={tr("type")} value={lotTypeLabel(t, lot.type)} />
           <Row label={tr("floor")} value={lot.floor ?? "—"} />
           <Row label={tr("surface")} value={lot.surfaceM2 ? Number(lot.surfaceM2) : "—"} />
           <Row label={tr("tantiemes")} value={lot.tantiemes} />

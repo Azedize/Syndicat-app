@@ -2284,3 +2284,18 @@ Détail : `reports/mizan-final-production-readiness.md`.
 - décisions métier en attente et S7 ;
 - limite de requêtes par IP ;
 - source des images réalistes.
+
+## 2026-11-14 — Essais réels sur émulateur : création d'immeuble, de lot et de membre
+
+**Méthode :** émulateur Android (Expo Go), base `syndycat_test`, comptes super admin et syndic ; balayage des 93 écrans du syndic en arabe et en espagnol, puis parcours de création.
+
+**Corrigé :**
+- **Plantages refaits :** écran Actions (données de démonstration) ; écran d'erreur de Transparence. Ces corrections, annoncées le 10 novembre, n'étaient pas dans le code.
+- **Sécurité :** créer ou modifier un immeuble est réservé au syndic (le trésorier, le président, le secrétaire et le conseil passaient) ; champs validés.
+- **Fonction manquante :** ajout d'un immeuble à la copropriété depuis l'écran Bâtiments.
+- **Libellés :** organigramme, agenda, élections, types de lot, dates espagnoles (`es-MA` → `es`, 7 écrans).
+- **Données :** « Non spécifié » n'est plus enregistré comme profession.
+
+**Tests :** nouvelle suite `emulator-pass3` (25/25) ; régression complète 57 suites sur 58 (seul échec : election-audit S7, déjà en attente d'une décision métier).
+
+**À décider :** lot à 0 tantième accepté ; recherche dans le choix du propriétaire ; traduction de « local » en « Logement ».

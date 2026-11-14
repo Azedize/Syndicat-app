@@ -10,6 +10,9 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Modal from "@/components/ui/AppModal";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { useToast } from "@/context/ToastContext";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useBreakpoints } from "@/hooks/useBreakpoints";
@@ -20,7 +23,7 @@ import RoleGuard from "@/components/RoleGuard";
 import { ErrorState, LoadingState } from "@/components/DataState";
 import EmptyState from "@/components/EmptyState";
 import ScreenHeader from "@/components/ScreenHeader";
-import { Card, Chip, IconButton, SearchField, SectionHeader, StatusBadge, toneColors, type StatusTone } from "@/components/ui";
+import { Button, Card, Chip, IconButton, SearchField, SectionHeader, SheetHeader, StatusBadge, TextField, toneColors, type StatusTone } from "@/components/ui";
 import { TYPE } from "@/constants/typography";
 
 type SortKey = "name" | "lots" | "unpaid" | "city";
@@ -126,6 +129,18 @@ function BuildingsScreenInner() {
   const [sortKey,      setSortKey]      = useState<SortKey>("name");
   const [sortAsc,      setSortAsc]      = useState(true);
   const [showFilters,  setShowFilters]  = useState(false);
+  const { showToast } = useToast();
+  // Add a building to the current condominium (POST /buildings, syndic only).
+  const EMPTY_FORM = { name: "", address: "", city: "", type: "residential", floors: "", lots: "", year: "" };
+  const [showCreate, setShowCreate] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [creating, setCreating] = useState(false);
+  const thisYear = new Date().getFullYear();
+  const intOrEmpty = (v: string) => v.replace(/[^0-9]/g, "");
+  const yearInvalid = form.year !== "" && (+form.year < 1800 || +form.year > thisYear + 5);
+  const floorsInvalid = form.floors !== "" && +form.floors > 200;
+  const lotsInvalid = form.lots !== "" && +form.lots > 5000;
+  const canSubmit = !!form.name.trim() && !!form.address.trim() && !yearInvalid && !floorsInvalid && !lotsInvalid;
 
 
   const BUILDING_TYPE_LABELS: Record<string, string> = {
@@ -178,6 +193,32 @@ function BuildingsScreenInner() {
   }, [token, isSuperAdmin, t]);
 
   useEffect(() => { load(); }, [load]);
+
+  const createBuilding = async () => {
+    if (!canSubmit || creating) return;
+    setCreating(true);
+    try {
+      await apiRequest("/buildings", "POST", {
+        name: form.name.trim(),
+        address: form.address.trim(),
+        ...(form.city.trim() ? { city: form.city.trim() } : {}),
+        type: form.type,
+        ...(form.floors ? { totalFloors: +form.floors } : {}),
+        ...(form.lots ? { totalLots: +form.lots } : {}),
+        ...(form.year ? { constructionYear: +form.year } : {}),
+      }, token);
+      setShowCreate(false);
+      setForm(EMPTY_FORM);
+      showToast({ type: "success", message: t("bldCreated") });
+      load(true);
+    } catch (e) {
+      showToast({ type: "error", message: (e as Error)?.message || t("bldCreateError") });
+    } finally {
+      setCreating(false);
+    }
+  };
+  // The syndic adds a building here; a super admin keeps the new-condominium wizard.
+  const openCreate = () => (isSuperAdmin ? router.push("/syndicate-setup" as any) : setShowCreate(true));
 
   const onRefresh = () => { setRefreshing(true); load(true); };
 
@@ -232,7 +273,7 @@ function BuildingsScreenInner() {
       <ScreenHeader
         title={t("buildingsResidences")}
         subtitle={`${buildings.length} ${t("managedBuildings")}`}
-        action={canCreate ? { icon: "plus", label: t("uiAdd"), onPress: () => router.push("/syndicate-setup" as any) } : undefined}
+        action={canCreate ? { icon: "plus", label: t("uiAdd"), onPress: openCreate } : undefined}
       />
 
       {loading ? (
@@ -332,7 +373,7 @@ function BuildingsScreenInner() {
               title={t("noBuildings")}
               description={t("buildingsEmptyDescription")}
               actionLabel={canCreate ? t("uiAdd") : undefined}
-              onAction={canCreate ? () => router.push("/syndicate-setup" as any) : undefined}
+              onAction={canCreate ? openCreate : undefined}
             />
           ) : displayed.length === 0 ? (
             <EmptyState
@@ -396,6 +437,30 @@ function BuildingsScreenInner() {
           )}
         </ScrollView>
       )}
+
+      <Modal visible={showCreate} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowCreate(false)}>
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <SheetHeader title={t("bldAddTitle")} subtitle={t("bldAddSubtitle")} onClose={() => setShowCreate(false)} />
+          <KeyboardAwareScrollViewCompat bottomOffset={24} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
+            <TextField label={t("bldName")} required value={form.name} onChangeText={(v) => setForm((p) => ({ ...p, name: v }))} maxLength={200} placeholder={t("bldNamePlaceholder")} />
+            <TextField label={t("bldAddress")} required value={form.address} onChangeText={(v) => setForm((p) => ({ ...p, address: v }))} maxLength={300} />
+            <TextField label={t("city")} value={form.city} onChangeText={(v) => setForm((p) => ({ ...p, city: v }))} maxLength={100} placeholder="Casablanca" />
+            <View style={{ gap: 8 }}>
+              <Text style={[TYPE.label, { color: colors.foreground }]}>{t("bldType")}</Text>
+              <View style={styles.chipRow}>
+                {FILTER_TYPES.filter((ft) => ft.key !== "all").map((ft) => (
+                  <Chip key={ft.key} label={ft.label} selected={form.type === ft.key} onPress={() => setForm((p) => ({ ...p, type: ft.key }))} />
+                ))}
+              </View>
+            </View>
+            <TextField label={t("bldFloors")} keyboardType="number-pad" value={form.floors} onChangeText={(v) => setForm((p) => ({ ...p, floors: intOrEmpty(v) }))} maxLength={3} error={floorsInvalid ? t("bldFloorsInvalid") : undefined} />
+            <TextField label={t("bldLots")} keyboardType="number-pad" value={form.lots} onChangeText={(v) => setForm((p) => ({ ...p, lots: intOrEmpty(v) }))} maxLength={4} error={lotsInvalid ? t("bldLotsInvalid") : undefined} />
+            <TextField label={t("bldYear")} keyboardType="number-pad" value={form.year} onChangeText={(v) => setForm((p) => ({ ...p, year: intOrEmpty(v) }))} maxLength={4} error={yearInvalid ? t("bldYearInvalid").replace("{max}", String(thisYear + 5)) : undefined} />
+            <Button label={t("bldCreate")} icon="plus" size="lg" fullWidth loading={creating} disabled={!canSubmit} onPress={createBuilding} />
+            <Button label={t("bldNewCondoInstead")} variant="ghost" fullWidth onPress={() => { setShowCreate(false); router.push("/syndicate-setup" as any); }} />
+          </KeyboardAwareScrollViewCompat>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -419,6 +484,7 @@ function Metric({ icon, value, label, tone }: { icon: keyof typeof Feather.glyph
 
 const styles = StyleSheet.create({
   root:        { flex: 1 },
+  sheetBody:   { padding: 20, gap: 18, paddingBottom: 60 },
   list:        { padding: 16, gap: 12 },
   section:     { gap: 12, marginBottom: 4 },
   statsGrid:   { flexDirection: "row", gap: 12 },

@@ -126,6 +126,8 @@ export default function MembersScreen() {
     { key: "pending",  label: t("statusPending") },
   ];
 
+  // Say which field is wrong instead of the API generic "invalid data".
+  const newEmailInvalid = newEmail.trim() !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(newEmail.trim());
   const handleAdd = async () => {
     if (!newName.trim() || submittingMember) return;
     setSubmittingMember(true);
@@ -134,7 +136,7 @@ export default function MembersScreen() {
         name: newName.trim(),
         email: newEmail.trim(),
         phone: newPhone.trim(),
-        profession: newProfession.trim() || "Non spécifié",
+        profession: newProfession.trim(),
         joinDate: localDate(),
         inviteToApp: inviteToApp && !!newEmail.trim(),
       });
@@ -144,7 +146,7 @@ export default function MembersScreen() {
         name: data.name,
         email: data.email,
         phone: data.phone ?? "",
-        profession: data.profession ?? "Non spécifié",
+        profession: data.profession ?? "",
         joinDate: data.joinDate ?? localDate(),
         status: data.status ?? "pending",
         cotisationStatus: data.cotisationStatus ?? "pending",
@@ -492,7 +494,7 @@ export default function MembersScreen() {
           <SheetHeader title={t("addMember")} onClose={() => setShowAdd(false)} />
           <KeyboardAwareScrollViewCompat bottomOffset={24} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
             <TextField label={t("nomComplet")} required value={newName} onChangeText={setNewName} placeholder="Mohammed Alaoui" autoCapitalize="words" />
-            <TextField label={t("email")} value={newEmail} onChangeText={setNewEmail} placeholder="email@exemple.com" keyboardType="email-address" autoCapitalize="none" />
+            <TextField label={t("email")} value={newEmail} onChangeText={setNewEmail} placeholder="email@exemple.com" keyboardType="email-address" autoCapitalize="none" error={newEmailInvalid ? t("emailInvalid") : undefined} />
             <TextField label={t("phone")} value={newPhone} onChangeText={setNewPhone} placeholder="+212 6 XX XX XX XX" keyboardType="phone-pad" />
             <TextField label={t("professionLabel")} value={newProfession} onChangeText={setNewProfession} />
             <View style={[styles.inviteRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -507,7 +509,7 @@ export default function MembersScreen() {
                 accessibilityLabel={t("inviteToAppLabel")}
               />
             </View>
-            <Button label={t("saveMemberBtn")} size="lg" fullWidth disabled={!newName.trim()} loading={submittingMember} onPress={handleAdd} />
+            <Button label={t("saveMemberBtn")} size="lg" fullWidth disabled={!newName.trim() || newEmailInvalid} loading={submittingMember} onPress={handleAdd} />
           </KeyboardAwareScrollViewCompat>
         </View>
       </Modal>

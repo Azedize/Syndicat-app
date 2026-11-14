@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useBreakpoints } from "@/hooks/useBreakpoints";
 import { useColors } from "@/hooks/useColors";
+import { lotTypeLabel } from "@/lib/lotType";
 import { useLanguage } from "@/context/LanguageContext";
 import { useFormat } from "@/hooks/useFormat";
 import { useCallStatus } from "@/hooks/useCallStatus";
@@ -49,13 +50,6 @@ type Appel = {
   lotNumber?: string | null;
 };
 
-const TYPE_LABELS: Record<string, string> = {
-  appartement: "lotTypeApartment",
-  commerce: "lotTypeCommerce",
-  parking: "lotTypeParking",
-  bureau: "lotTypeOffice",
-  storage: "lotTypeStorage",
-};
 
 const CHARGE_TYPE_LABELS: Record<string, string> = {
   charges_courantes: "typeChargesCourantes",
@@ -183,7 +177,7 @@ function MonLotScreenInner() {
     );
   }
 
-  const typeLabel = t(TYPE_LABELS[lot.type ?? ""] ?? "lotTypeHousing");
+  const typeLabel = lotTypeLabel(t, lot.type);
   const statusLabel = lot.status === "occupied" ? t("lotStatusOccupied") : lot.status === "vacant" ? t("lotStatusVacant") : lot.status;
   const has = (v: unknown) => v !== undefined && v !== null && v !== "";
 

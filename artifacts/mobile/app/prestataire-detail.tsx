@@ -284,7 +284,7 @@ export default function PrestataireDetailScreen() {
                       <Text style={[styles.badgeText, { color: sc.color }]}>{t(sc.labelKey)}</Text>
                     </View>
                   </View>
-                  {c.monthlyAmount ? <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{Number(c.monthlyAmount).toLocaleString(lang === "ar" ? "ar-MA" : lang === "en" ? "en-US" : lang === "es" ? "es-MA" : "fr-MA")} MAD/mois</Text> : null}
+                  {c.monthlyAmount ? <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{Number(c.monthlyAmount).toLocaleString(lang === "ar" ? "ar-MA" : lang === "en" ? "en-US" : lang === "es" ? "es" : "fr-MA")} MAD/mois</Text> : null}
                   {c.endDate ? <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{t("pdDueDate")}: {c.endDate}</Text> : null}
                   {c.documentUrl ? (
                     <TouchableOpacity style={styles.docLink} onPress={() => Linking.openURL(c.documentUrl!)}>

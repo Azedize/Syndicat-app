@@ -6523,6 +6523,12 @@ export const TRANSLATIONS: Translations = {
   lotTypeOffice: { fr: "Bureau", en: "Office", ar: "مكتب", es: "Oficina" },
   lotTypeStorage: { fr: "Stockage", en: "Storage", ar: "مخزن", es: "Trastero" },
   lotTypeHousing: { fr: "Logement", en: "Home", ar: "مسكن", es: "Vivienda" },
+  lotTypeDuplex: { fr: "Duplex", en: "Duplex", ar: "دوبلكس", es: "Dúplex" },
+  lotTypeStudio: { fr: "Studio", en: "Studio", ar: "استوديو", es: "Estudio" },
+  lotTypeVilla: { fr: "Villa", en: "Villa", ar: "فيلا", es: "Villa" },
+  lotTypeBox: { fr: "Box", en: "Lock-up garage", ar: "مرآب مغلق", es: "Box" },
+  lotTypeLand: { fr: "Terrain", en: "Land", ar: "قطعة أرض", es: "Terreno" },
+  lotTypeOther: { fr: "Autre", en: "Other", ar: "أخرى", es: "Otro" },
   information: {
     fr: "Informations",
     en: "Information",
@@ -8052,6 +8058,22 @@ export const TRANSLATIONS: Translations = {
     es: "Espacio inquilino",
   },
   // Buildings
+  bldAddTitle: { fr: "Ajouter un immeuble", en: "Add a building", ar: "إضافة عمارة", es: "Añadir un edificio" },
+  bldAddSubtitle: { fr: "Dans la copropriété actuelle", en: "In the current condominium", ar: "في الإقامة الحالية", es: "En la comunidad actual" },
+  bldName: { fr: "Nom de l'immeuble", en: "Building name", ar: "اسم العمارة", es: "Nombre del edificio" },
+  bldNamePlaceholder: { fr: "Ex. : Bâtiment C", en: "e.g. Building C", ar: "مثال: العمارة C", es: "Ej.: Edificio C" },
+  bldAddress: { fr: "Adresse", en: "Address", ar: "العنوان", es: "Dirección" },
+  bldType: { fr: "Type", en: "Type", ar: "النوع", es: "Tipo" },
+  bldFloors: { fr: "Nombre d'étages", en: "Number of floors", ar: "عدد الطوابق", es: "Número de plantas" },
+  bldFloorsInvalid: { fr: "200 étages au maximum.", en: "200 floors at most.", ar: "200 طابق كحد أقصى.", es: "200 plantas como máximo." },
+  bldLots: { fr: "Nombre de lots", en: "Number of units", ar: "عدد الوحدات", es: "Número de unidades" },
+  bldLotsInvalid: { fr: "5 000 lots au maximum.", en: "5,000 units at most.", ar: "5000 وحدة كحد أقصى.", es: "5.000 unidades como máximo." },
+  bldYear: { fr: "Année de construction", en: "Year built", ar: "سنة البناء", es: "Año de construcción" },
+  bldYearInvalid: { fr: "Année entre 1800 et {max}.", en: "Year between 1800 and {max}.", ar: "سنة بين 1800 و{max}.", es: "Año entre 1800 y {max}." },
+  bldCreate: { fr: "Ajouter l'immeuble", en: "Add the building", ar: "إضافة العمارة", es: "Añadir el edificio" },
+  bldNewCondoInstead: { fr: "Créer plutôt une nouvelle copropriété", en: "Create a new condominium instead", ar: "إنشاء إقامة جديدة بدلاً من ذلك", es: "Crear una nueva comunidad en su lugar" },
+  bldCreated: { fr: "Immeuble ajouté.", en: "Building added.", ar: "تمت إضافة العمارة.", es: "Edificio añadido." },
+  bldCreateError: { fr: "L'immeuble n'a pas pu être ajouté.", en: "The building could not be added.", ar: "تعذرت إضافة العمارة.", es: "No se pudo añadir el edificio." },
   residential: {
     fr: "Résidentiel",
     en: "Residential",
@@ -10529,6 +10551,10 @@ export const TRANSLATIONS: Translations = {
   },
 
   // ─── Elections ──────────────────────────────────────────────────────────────
+  openElectionOne: { fr: "scrutin ouvert", en: "open election", ar: "اقتراع مفتوح", es: "escrutinio abierto" },
+  openElectionMany: { fr: "scrutins ouverts", en: "open elections", ar: "اقتراعات مفتوحة", es: "escrutinios abiertos" },
+  candidateOne: { fr: "candidat", en: "candidate", ar: "مرشح", es: "candidato" },
+  candidateMany: { fr: "candidats", en: "candidates", ar: "مرشحين", es: "candidatos" },
   openElections: {
     fr: "Scrutins ouverts",
     en: "Open elections",
@@ -18647,6 +18673,9 @@ export const TRANSLATIONS: Translations = {
   agendaDaysAgo: { fr: "Il y a", en: "ago", ar: "منذ", es: "hace" },
   agendaDaysIn: { fr: "Dans", en: "In", ar: "خلال", es: "En" },
   agendaDaysUnit: { fr: "jours", en: "days", ar: "أيام", es: "días" },
+  agendaDaysYesterday: { fr: "Hier", en: "Yesterday", ar: "أمس", es: "Ayer" },
+  agendaDaysAgoN: { fr: "Il y a {n} jours", en: "{n} days ago", ar: "منذ {n} يوم", es: "Hace {n} días" },
+  agendaDaysInN: { fr: "Dans {n} jours", en: "In {n} days", ar: "بعد {n} يوم", es: "En {n} días" },
   agendaExportNoEvents: {
     fr: "Il n'y a pas d'événements à venir à exporter.",
     en: "There are no upcoming events to export.",
@@ -18984,6 +19013,9 @@ export const TRANSLATIONS: Translations = {
     es: "Todos los estados",
   },
   actTypeGreve: { fr: "Grève", en: "Strike", ar: "إضراب", es: "Huelga" },
+  actTypeCampaign: { fr: "Campagne", en: "Campaign", ar: "حملة", es: "Campaña" },
+  actTypeMeeting: { fr: "Réunion", en: "Meeting", ar: "اجتماع", es: "Reunión" },
+  actTypeEvent: { fr: "Événement", en: "Event", ar: "فعالية", es: "Evento" },
   actTypeManifestation: {
     fr: "Manifestation",
     en: "Protest",
@@ -19659,6 +19691,10 @@ export const TRANSLATIONS: Translations = {
   orgNatMembers: { fr: "Memb.", en: "Memb.", ar: "أعضاء", es: "Miemb." },
   orgNatCouncil: { fr: "Bureau", en: "Board", ar: "المكتب", es: "Junta" },
   orgNatVacant: { fr: "Vacants", en: "Vacant", ar: "شاغرة", es: "Vacantes" },
+  orgAlertVacant: { fr: "Postes vacants : {n}", en: "Vacant positions: {n}", ar: "مناصب شاغرة: {n}", es: "Puestos vacantes: {n}" },
+  orgAlertExpiring: { fr: "Mandats expirant dans les 90 jours : {n}", en: "Terms ending within 90 days: {n}", ar: "ولايات تنتهي خلال 90 يومًا: {n}", es: "Mandatos que vencen en 90 días: {n}" },
+  orgAlertExpired: { fr: "Mandats expirés, renouvellement requis : {n}", en: "Expired terms, renewal required: {n}", ar: "ولايات منتهية، يلزم التجديد: {n}", es: "Mandatos vencidos, renovación necesaria: {n}" },
+  orgAlertNoAdmin: { fr: "Aucun administrateur de syndicat assigné", en: "No syndicate administrator assigned", ar: "لم يُعيَّن أي مدير للنقابة", es: "Ningún administrador de comunidad asignado" },
   orgNatPresident: {
     fr: "Président:",
     en: "President:",

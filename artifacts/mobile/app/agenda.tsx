@@ -186,8 +186,10 @@ export default function AgendaScreen() {
     const diff = Math.ceil((new Date(dateStr).getTime() - today.getTime()) / 86400000);
     if (diff === 0) return t("agendaDaysToday");
     if (diff === 1) return t("agendaDaysTomorrow");
-    if (diff < 0) return `${t("agendaDaysAgo")} ${Math.abs(diff)} ${t("agendaDaysUnit")}`;
-    return `${t("agendaDaysIn")} ${diff} ${t("agendaDaysUnit")}`;
+    // Word order differs by language (« il y a 5 jours », « 5 days ago »): whole sentences with {n}.
+    if (diff === -1) return t("agendaDaysYesterday");
+    if (diff < 0) return t("agendaDaysAgoN").replace("{n}", String(Math.abs(diff)));
+    return t("agendaDaysInN").replace("{n}", String(diff));
   };
 
   const confirmAttendance = async (event: AgendaEvent) => {

@@ -106,7 +106,7 @@ type TravauxPrivatif = {
 
 function fmtDate(d: string | null | undefined, lang: LangCode) {
   if (!d) return "";
-  const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-MA" : lang === "es" ? "es-MA" : "fr-MA";
+  const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-MA" : lang === "es" ? "es" : "fr-MA";
   return new Date(d).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
 }
 

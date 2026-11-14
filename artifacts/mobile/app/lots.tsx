@@ -15,6 +15,7 @@ import {
 import Modal from "@/components/ui/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
+import { lotTypeLabel } from "@/lib/lotType";
 import { useLanguage } from "@/context/LanguageContext";
 import { useBreakpoints } from "@/hooks/useBreakpoints";
 import { useColors } from "@/hooks/useColors";
@@ -265,17 +266,7 @@ function LotsScreenInner() {
       currency: "MAD",
       maximumFractionDigits: 2,
     }).format(value);
-  const getLotTypeLabel = (type: string) => {
-    const map: Record<string, string> = {
-      appartement: t("lotTypeApartment"),
-      bureau: t("lotTypeOffice"),
-      commerce: t("lotTypeCommerce"),
-      parking: t("lotTypeParking"),
-      cave: t("lotTypeStorage"),
-      local: t("lotTypeHousing"),
-    };
-    return map[type] ?? type;
-  };
+  const getLotTypeLabel = (type: string) => lotTypeLabel(t, type);
 
   const FILTERS = [
     { key: "all", label: t("all") },

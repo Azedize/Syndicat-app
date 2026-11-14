@@ -78,14 +78,14 @@ function localize(key: keyof typeof STRINGS, lang: Language, replacements?: Reco
 }
 
 function formatMoney(value: number, lang: Language) {
-  const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-US" : lang === "es" ? "es-MA" : "fr-MA";
+  const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-US" : lang === "es" ? "es" : "fr-MA";
   return `${value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
 }
 
 function formatDate(value: string, lang: Language) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-GB" : lang === "es" ? "es-MA" : "fr-FR";
+  const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-GB" : lang === "es" ? "es" : "fr-FR";
   return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short", year: "numeric" }).format(date);
 }
 

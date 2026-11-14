@@ -950,7 +950,7 @@ function ElectionsScreenInner() {
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <ScreenHeader
         title={t("elections")}
-        subtitle={`${electionList.filter((e) => e.status === "open").length} ${t("openElections")}`}
+        subtitle={(() => { const n = electionList.filter((e) => e.status === "open").length; return `${n} ${t(n === 1 ? "openElectionOne" : "openElectionMany")}`; })()}
         action2={{ icon: "award", label: t("electedMembers"), onPress: () => router.push("/elected-members" as any) }}
         action={isAdmin ? { icon: "plus", label: t("newItem"), onPress: () => { setShowCreate(true); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } } : undefined}
       />
@@ -1052,7 +1052,7 @@ function ElectionsScreenInner() {
                       { color: colors.mutedForeground },
                     ]}
                   >
-                    {candidateCount} {t("candidateList")}
+                    {candidateCount} {t(candidateCount === 1 ? "candidateOne" : "candidateMany")}
                   </Text>
                 </View>
                 <View style={styles.stat}>

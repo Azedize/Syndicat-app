@@ -37,6 +37,8 @@ const STRINGS: Record<string, Record<LangCode, string>> = {
   loadingDescription: { fr: "Nous récupérons les justificatifs et leurs décisions.", en: "We are retrieving justifications and their decisions.", ar: "نحن نسترجع المبررات وقراراتها.", es: "Estamos recuperando las justificaciones y sus decisiones." },
   loadingError: { fr: "Impossible de charger les justificatifs", en: "Unable to load justifications", ar: "تعذر تحميل المبررات", es: "No se pueden cargar las justificaciones" },
   errorDescription: { fr: "Les dépenses publiées ne sont pas disponibles. Vérifiez votre connexion puis réessayez.", en: "Published expenses are unavailable. Check your connection and try again.", ar: "النفقات المنشورة غير متاحة. تحقق من الاتصال ثم أعد المحاولة.", es: "Los gastos publicados no están disponibles. Compruebe su conexión e inténtelo de nuevo." },
+  supervisionRequired: { fr: "Activez le mode supervision pour consulter la transparence d'une copropriété.", en: "Turn on supervision mode to view a condominium's transparency.", ar: "فعّلوا وضع الإشراف للاطلاع على شفافية الإقامة.", es: "Active el modo de supervisión para consultar la transparencia de una comunidad." },
+  retry: { fr: "Réessayer", en: "Retry", ar: "إعادة المحاولة", es: "Reintentar" },
   emptyTitle: { fr: "Aucun justificatif", en: "No justifications", ar: "لا توجد مبررات", es: "Sin justificaciones" },
   emptyDescription: { fr: "Les justificatifs de dépenses apparaîtront ici une fois publiés par l'administration.", en: "Expense justifications will appear here once published by the administration.", ar: "ستظهر مبررات النفقات هنا بعد نشرها من قبل الإدارة.", es: "Las justificaciones de gastos aparecerán aquí cuando la administración las publique." },
   statusPending: { fr: "En cours", en: "Pending", ar: "قيد المعالجة", es: "En curso" },
@@ -131,6 +133,9 @@ export default function TransparencyScreen() {
   const [items, setItems] = useState<Justification[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  // A super admin outside supervision mode is refused on purpose (403 SUPERVISION_REQUIRED):
+  // say so instead of blaming the connection.
+  const [supervisionRequired, setSupervisionRequired] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [showChallenge, setShowChallenge] = useState<Justification | null>(null);
@@ -142,10 +147,10 @@ export default function TransparencyScreen() {
   const load = useCallback(async (silent = false) => {
     try {
       if (!silent) setLoading(true);
-      if (!silent) setLoadError(false);
+      if (!silent) { setLoadError(false); setSupervisionRequired(false); }
       const data = await apiRequest("/expense-justifications", "GET", undefined, token);
       setItems(data.data ?? []);
-    } catch { if (!silent) setLoadError(true); }
+    } catch (e) { if (!silent) { setLoadError(true); setSupervisionRequired((e as { code?: string })?.code === "SUPERVISION_REQUIRED"); } }
     finally { setLoading(false); setRefreshing(false); }
   }, [token]);
 
@@ -246,7 +251,7 @@ export default function TransparencyScreen() {
       ) : loadError ? (
         <ErrorState
           title={STRINGS.loadingError[lang]}
-          description={STRINGS.errorDescription[lang]}
+          description={supervisionRequired ? STRINGS.supervisionRequired[lang] : STRINGS.errorDescription[lang]}
           retryLabel={STRINGS.retry[lang]}
           onRetry={() => load()}
           accentColor="#C8323C"

@@ -52,3 +52,33 @@ Source : `docs/PROJECT_PROGRESS.md`.
 ## 4. Non testé / bloqué
 
 À compléter en fin de mission.
+
+## 5. Passe du 14 novembre 2026 (émulateur Android, Expo Go)
+
+Comptes : super admin, syndic de « Résidence Riad Salam Anfa 26 » (base `syndycat_test` regénérée le 9 novembre ; les comptes utilisés avant cette date n'existent plus).
+
+Constat préalable : plusieurs corrections annoncées lors de la passe précédente n'étaient pas dans le code (écran Actions, agenda, élections, transparence). Elles ont été refaites et revérifiées à l'écran ci-dessous.
+
+| Module | Écran | Scénario | Résultat | Problème | Correction | Retest |
+|---|---|---|---|---|---|---|
+| Tous | 93 écrans, syndic, arabe | Ouverture de chaque écran | TESTED_PASS | Aucun plantage, aucune date ISO brute, aucun code technique | — | — |
+| Tous | 93 écrans, syndic, espagnol | Ouverture de chaque écran | TESTED_FAIL | Date à l'anglaise (« Nov 9, 2026 ») : locale `es-MA` inconnue du moteur JavaScript, 7 écrans | `es` | PASS (« 9 nov 2026 ») |
+| Actions syndicales | Liste | Ouverture (super admin) | TESTED_FAIL — CRITIQUE | Plantage : types et statut des données de démonstration inconnus | Libellés de repli, dates localisées | PASS |
+| Transparence | Liste | Ouverture (super admin) | TESTED_FAIL | L'écran d'erreur plantait ; il accusait la connexion alors que le mode supervision est requis | Libellé « Réessayer » ; motif réel affiché | PASS |
+| Organigramme | Tableau de bord | Alertes de gouvernance | TESTED_FAIL | Phrase française dans l'interface arabe (rédigée par l'API) | Alertes construites dans la langue du lecteur | PASS |
+| Agenda | Liste | Jours relatifs | TESTED_FAIL | « ago 515 days » | Phrases complètes par langue | PASS (« Hace 399 días ») |
+| Élections | Liste | Compteurs | TESTED_FAIL | « 1 Scrutins ouverts », « 3 Liste des candidats » | Singulier / pluriel | PASS (« 1 اقتراع مفتوح ») |
+| Bâtiments | Ajout | Ajouter un immeuble | TESTED_FAIL | « Ajouter » ouvrait la création d'une nouvelle copropriété, dont l'écran final renvoyait ici : aucun moyen d'ajouter un immeuble | Formulaire d'ajout (nom, adresse, ville, type, étages, lots, année) ; lien conservé vers la nouvelle copropriété | PASS |
+| Bâtiments | Ajout | 412 étages, année 1700 | TESTED_PASS (après correction) | — | Erreurs sous les champs, bouton désactivé | PASS |
+| Bâtiments | Ajout | Double appui | TESTED_PASS | 1 seul immeuble en base, journal d'audit écrit | — | — |
+| Bâtiments | API | Trésorier crée ou modifie un immeuble | TESTED_FAIL — SÉCURITÉ | Accepté (seule la validation l'arrêtait) alors que le code le réservait au syndic | Réservé au syndic et au super admin en supervision ; champs validés | PASS (test automatisé) |
+| Lots | Création | Types de lot | TESTED_FAIL | 6 types en code brut (duplex, studio, villa, box, terrain, autre) ; « Mon lot » appelait un duplex « Logement » | Libellés partagés (`lib/lotType.ts`) | PASS |
+| Lots | Création | Lot avec 0 tantième | TESTED_PASS (accepté) | Un lot sans quote-part ne paierait aucune charge | Aucune : règle juridique à décider | NEEDS_DECISION |
+| Lots | Création | Choix du propriétaire | TESTED_PASS | Tous les membres en pastilles, sans recherche (long à faire défiler) | — | Amélioration proposée |
+| Membres | Ajout | E-mail invalide | TESTED_FAIL | Message générique « données invalides » | Erreur sous le champ e-mail, bouton désactivé | PASS |
+| Membres | Ajout | Membre sans profession | TESTED_FAIL | Le texte français « Non spécifié » était enregistré en base | Champ laissé vide | PASS (test automatisé) |
+| Membres | Ajout | Membre avec invitation (domaine `.test`) | TESTED_PASS | Compte créé, mot de passe à changer ; l'application signale que l'invitation n'est pas partie (envois coupés sur l'API de test) | — | — |
+
+Données de test créées dans `syndycat_test` : immeuble « Batiment C QA », lot « C-101 », membre « Karim Test QA ».
+
+Non vérifié : locale `en-MA` (même motif que `es-MA`) ; parcours des autres rôles en espagnol ; iOS ; téléphone réel.

@@ -13,6 +13,8 @@ export const PROPERTY_ERRORS: ErrorEntries = {
   "name est requis": ["NAME_REQUIRED", "Name is required.", "الاسم مطلوب.", "Le nom est obligatoire."],
 
   // ── Buildings ──
+  "Seul le syndic peut créer ou modifier un immeuble.": ["BUILDING_MANAGER_ONLY", "Only the syndic can create or edit a building.", "وحده وكيل الاتحاد يمكنه إنشاء عمارة أو تعديلها."],
+  "Données de l'immeuble invalides.": ["INVALID_BUILDING", "Invalid building details.", "بيانات العمارة غير صالحة."],
   "Immeuble introuvable": ["BUILDING_NOT_FOUND", "Building not found.", "العمارة غير موجودة."],
   "Building not found": ["BUILDING_NOT_FOUND", "Building not found.", "العمارة غير موجودة.", "Immeuble introuvable"],
   "Accès refusé à cet immeuble": ["BUILDING_FORBIDDEN", "Access to this building is denied.", "تم رفض الوصول إلى هذه العمارة."],

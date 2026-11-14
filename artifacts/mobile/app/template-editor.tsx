@@ -697,7 +697,7 @@ function VersionsTab({ templateId }: { templateId: string }) {
               {idx === 0 && <View style={s.verCurrentBadge}><Text style={s.verCurrentText}>{tr("current", lang)}</Text></View>}
             </View>
             <Text style={s.verDesc}>{ver.changeDescription ?? tr("update", lang)}</Text>
-            <Text style={s.verMeta}>{ver.authorName ?? "—"} · {new Date(ver.createdAt).toLocaleDateString(lang === "ar" ? "ar-MA" : lang === "es" ? "es-MA" : lang === "en" ? "en-MA" : "fr-MA", { dateStyle: "medium" })}</Text>
+            <Text style={s.verMeta}>{ver.authorName ?? "—"} · {new Date(ver.createdAt).toLocaleDateString(lang === "ar" ? "ar-MA" : lang === "es" ? "es" : lang === "en" ? "en-MA" : "fr-MA", { dateStyle: "medium" })}</Text>
           </View>
           {idx > 0 && (
             <TouchableOpacity onPress={() => restore(ver)} style={s.verRestoreBtn}>

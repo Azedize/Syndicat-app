@@ -158,6 +158,29 @@ function govStatusColor(s: NationalSyndicate["governanceStatus"]): string {
 // ─── Sub-components ─────────────────────────────────────────────────────────
 
 /** Top-of-screen dashboard stat cards */
+const VACANT_ROLE_KEYS: Record<string, string> = { president: "orgVacantPresident", treasurer: "orgVacantTreasurer", secretary: "orgVacantSecretary" };
+
+/** Governance alerts in the reader's language, from the counts the API returns
+ *  (its `alerts` strings are French only). */
+function governanceAlerts(
+  t: (key: string) => string,
+  a: { vacantRoles?: string[]; expiringMandates?: number; expiredMandates?: number; adminsCount?: number },
+  withRoleNames = true,
+): string[] {
+  const out: string[] = [];
+  const n = (key: string, count: number) => t(key).replace("{n}", String(count));
+  const vacant = a.vacantRoles ?? [];
+  if (vacant.length > 0) {
+    out.push(withRoleNames
+      ? `${n("orgAlertVacant", vacant.length)} : ${vacant.map((r) => t(VACANT_ROLE_KEYS[r] ?? r)).join(", ")}`
+      : n("orgAlertVacant", vacant.length));
+  }
+  if ((a.expiringMandates ?? 0) > 0) out.push(n("orgAlertExpiring", a.expiringMandates!));
+  if ((a.expiredMandates ?? 0) > 0) out.push(n("orgAlertExpired", a.expiredMandates!));
+  if (a.adminsCount === 0) out.push(t("orgAlertNoAdmin"));
+  return out;
+}
+
 function StatCards({ stats, colors, t }: { stats: OrgStats; colors: ReturnType<typeof useColors>; t: (key: string) => string }) {
   const cards = [
     { label: t("orgStatActiveMandates"), value: stats.activeMandates, icon: "award" as const, color: "#5A4AD6" },
@@ -490,9 +513,9 @@ export default function OrganigrammeScreen() {
             </Text>
           )}
 
-          {item.alerts.length > 0 && (
+          {governanceAlerts(t, { vacantRoles: item.vacantRoles, expiredMandates: item.expiredMandates }, false).length > 0 && (
             <View style={styles.natAlerts}>
-              {item.alerts.map((a) => (
+              {governanceAlerts(t, { vacantRoles: item.vacantRoles, expiredMandates: item.expiredMandates }, false).map((a) => (
                 <View key={a} style={styles.natAlert}>
                   <Feather name="alert-triangle" size={10} color={colors.warning} />
                   <Text style={styles.natAlertText}>{a}</Text>
@@ -594,11 +617,11 @@ export default function OrganigrammeScreen() {
           )}
 
           {/* ── Governance alerts ── */}
-          {stats && stats.alerts.length > 0 && (
+          {stats && governanceAlerts(t, { ...stats, adminsCount: orgData?.hierarchy?.admins?.length }).length > 0 && (
             <View style={[styles.alertBanner, { backgroundColor: colors.warningSoft, borderColor: colors.warning }]}>
               <Feather name="alert-triangle" size={14} color={colors.warning} />
               <View style={{ flex: 1, gap: 2 }}>
-                {stats.alerts.map((a) => (
+                {governanceAlerts(t, { ...stats, adminsCount: orgData?.hierarchy?.admins?.length }).map((a) => (
                   <Text key={a} style={styles.alertText}>{a}</Text>
                 ))}
               </View>

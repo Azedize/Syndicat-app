@@ -53,7 +53,7 @@ const STATUS_KEYS: Record<OrderStatus, string> = {
 };
 
 function formatMoney(value: number, lang: "fr" | "en" | "ar" | "es") {
-  const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-US" : lang === "es" ? "es-MA" : "fr-MA";
+  const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-US" : lang === "es" ? "es" : "fr-MA";
   return `${value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
 }
 
@@ -61,7 +61,7 @@ function formatDate(value: string, lang: "fr" | "en" | "ar" | "es") {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-GB" : lang === "es" ? "es-MA" : "fr-FR";
+  const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-GB" : lang === "es" ? "es" : "fr-FR";
   return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short", year: "numeric" }).format(date);
 }
 

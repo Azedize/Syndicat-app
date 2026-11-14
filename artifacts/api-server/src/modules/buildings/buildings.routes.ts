@@ -20,8 +20,32 @@ import {
 import { isSyndicateTeamRole, requireAuth, requireOperationalAccess } from "../../middleware/auth.js";
 import { serverAuditLog } from "../../lib/audit.js";
 import { getUserBuildingIds, getUserLotIds } from "../../lib/scope.js";
+import { z } from "zod";
 
 const router = Router();
+
+/** Creating or editing a building belongs to the syndic (and to a super admin in
+ *  supervision): requireOperationalAccess alone also let the treasurer, the
+ *  secretary, the president and council members through. */
+function requireBuildingManager(req: any, res: any, next: any) {
+  const role = req.user?.role;
+  if (role === "syndicate_admin" || role === "super_admin") return next();
+  res.status(403).json({ error: "Seul le syndic peut créer ou modifier un immeuble.", code: "BUILDING_MANAGER_ONLY" });
+}
+
+const thisYear = new Date().getUTCFullYear();
+const createBuildingSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  address: z.string().trim().min(1).max(300),
+  city: z.string().trim().min(1).max(100).optional(),
+  type: z.string().trim().min(1).max(40).optional(),
+  totalFloors: z.coerce.number().int().min(0).max(200).optional(),
+  totalLots: z.coerce.number().int().min(0).max(5000).optional(),
+  constructionYear: z.coerce.number().int().min(1800).max(thisYear + 5).optional(),
+  bankAccount: z.string().trim().max(64).optional(),
+  registrationNumber: z.string().trim().max(64).optional(),
+  description: z.string().trim().max(2000).optional(),
+});
 
 function assertSupervisedBuildingTarget(
   req: any,
@@ -256,6 +280,7 @@ router.post(
   "/buildings",
   requireAuth,
   requireOperationalAccess,
+  requireBuildingManager,
   async (req, res) => {
     try {
       const user = req.user!;
@@ -282,6 +307,14 @@ router.post(
           .status(400)
           .json({ error: "name and address are required" });
       }
+      const parsed = createBuildingSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return void res.status(400).json({
+          error: "Données de l'immeuble invalides.",
+          code: "INVALID_BUILDING",
+          fields: parsed.error.issues.map((i) => i.path.join(".")),
+        });
+      }
 
       const syndicateId =
         user.role === "super_admin"
@@ -305,18 +338,18 @@ router.post(
       const [building] = await db
         .insert(buildingsTable)
         .values({
-          name,
-          address,
-          city: city ?? "Casablanca",
-          type: type ?? "residential",
-          totalFloors: totalFloors ?? 0,
-          totalLots: totalLots ?? 0,
-          constructionYear,
+          name: parsed.data.name,
+          address: parsed.data.address,
+          city: parsed.data.city ?? "Casablanca",
+          type: parsed.data.type ?? "residential",
+          totalFloors: parsed.data.totalFloors ?? 0,
+          totalLots: parsed.data.totalLots ?? 0,
+          constructionYear: parsed.data.constructionYear,
           syndicateId,
           adminId: user.userId, // FIXED: was user.id (undefined); correct field is user.userId
-          bankAccount,
-          registrationNumber,
-          description,
+          bankAccount: parsed.data.bankAccount,
+          registrationNumber: parsed.data.registrationNumber,
+          description: parsed.data.description,
         })
         .returning();
 
@@ -340,6 +373,7 @@ router.put(
   "/buildings/:id",
   requireAuth,
   requireOperationalAccess,
+  requireBuildingManager,
   async (req, res) => {
     try {
       const user = req.user!;

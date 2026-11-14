@@ -266,7 +266,7 @@ function formatMoney(
       : lang === "en"
         ? "en-US"
         : lang === "es"
-          ? "es-MA"
+          ? "es"
           : "fr-MA";
   return `${parseFloat(String(v ?? 0)).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
 }
