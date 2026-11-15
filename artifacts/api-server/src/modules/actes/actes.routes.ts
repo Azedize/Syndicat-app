@@ -1,11 +1,15 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { actesAdministratifsTable, syndicatesTable } from "@workspace/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc, sql } from "drizzle-orm";
 import { requireAuth, requireRole } from "../../middleware/auth.js";
 import { serverAuditLog } from "../../lib/audit.js";
+import { isoDateSchema, optionalIsoDateSchema } from "../../lib/dateSchemas.js";
 
 const router = Router();
+
+const ACTE_TYPES = ["convocation", "decision", "pv", "proces_verbal_ag", "resolution", "mandat", "attestation", "courrier_officiel"] as const;
+const ACTE_STATUTS = ["brouillon", "valide", "diffuse", "archive"] as const;
 
 // ─── GET /actes ───────────────────────────────────────────────────────────────
 
@@ -120,6 +124,17 @@ router.post(
       return;
     }
 
+    // The values the app offers; anything else (a typo, 2026-02-30) was stored as is.
+    if (
+      !ACTE_TYPES.includes(type as (typeof ACTE_TYPES)[number]) ||
+      !ACTE_STATUTS.includes(statut as (typeof ACTE_STATUTS)[number]) ||
+      !isoDateSchema.safeParse(date).success ||
+      !optionalIsoDateSchema.safeParse(dateEcheance).success
+    ) {
+      res.status(400).json({ error: "Données de l'acte invalides.", code: "INVALID_ACTE" });
+      return;
+    }
+
     if (role === "super_admin" && req.query.supervision !== "true") {
       res.status(403).json({
         error:
@@ -146,6 +161,25 @@ router.post(
         .where(eq(syndicatesTable.id, targetSyndicateId));
       if (!targetSyndicate) {
         res.status(404).json({ error: "Syndicat introuvable" });
+        return;
+      }
+
+      // A reference number names one act of the condominium.
+      const [taken] = await db
+        .select({ id: actesAdministratifsTable.id })
+        .from(actesAdministratifsTable)
+        .where(
+          and(
+            eq(actesAdministratifsTable.syndicateId, targetSyndicateId),
+            sql`lower(trim(${actesAdministratifsTable.numero})) = lower(trim(${numero}))`,
+          ),
+        )
+        .limit(1);
+      if (taken) {
+        res.status(409).json({
+          error: "Ce numéro de référence est déjà utilisé par un autre acte de la copropriété.",
+          code: "ACTE_NUMBER_TAKEN",
+        });
         return;
       }
 

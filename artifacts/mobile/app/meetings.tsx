@@ -141,7 +141,11 @@ export default function MeetingsScreen() {
   const filtered = meetings.filter(
     (m) => filter === "all" || m.status === filter,
   );
-  const upcoming = meetings.filter((m) => m.status === "scheduled");
+  // Soonest first: the list itself comes newest first, so its first scheduled
+  // meeting was the furthest one, not the next one.
+  const upcoming = meetings
+    .filter((m) => m.status === "scheduled")
+    .sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`));
   const meetingsLoading = dataLoading && meetings.length === 0;
 
   const handleConfirm = async (id: string, title: string) => {

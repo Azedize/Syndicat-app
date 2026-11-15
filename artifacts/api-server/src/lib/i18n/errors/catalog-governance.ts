@@ -69,4 +69,8 @@ export const GOVERNANCE_ERRORS: ErrorEntries = {
   "Éléments de passation invalides": ["HANDOVER_INVALID", "Invalid handover items.", "عناصر التسليم غير صالحة."],
   "Successeur ou constat d'absence de désignation requis": ["SUCCESSOR_REQUIRED", "A successor, or a record that none was appointed, is required.", "الخلف أو محضر عدم التعيين مطلوب."],
   "Remplaçant et motif requis": ["REPLACEMENT_AND_REASON_REQUIRED", "A replacement and a reason are required.", "البديل والسبب مطلوبان."],
+
+  // ── Administrative acts ──
+  "Données de l'acte invalides.": ["INVALID_ACTE", "Invalid act details.", "بيانات العقد الإداري غير صالحة."],
+  "Ce numéro de référence est déjà utilisé par un autre acte de la copropriété.": ["ACTE_NUMBER_TAKEN", "This reference number is already used by another act of the condominium.", "رقم المرجع هذا مستعمل بالفعل لعقد آخر في الملكية المشتركة."],
 };

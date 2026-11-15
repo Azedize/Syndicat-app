@@ -20,6 +20,7 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
+import { formatDay } from "@/lib/formatDay";
 import { useLanguage } from "@/context/LanguageContext";
 import { useToast } from "@/context/ToastContext";
 import { useColors } from "@/hooks/useColors";
@@ -60,6 +61,9 @@ const S = {
   transfer: { fr: "Virement interne", en: "Internal transfer", ar: "تحويل داخلي", es: "Transferencia interna" },
   bank: { fr: "Banque", en: "Bank", ar: "بنك", es: "Banco" },
   cash: { fr: "Caisse", en: "Cash", ar: "صندوق", es: "Caja" },
+  methodTransfer: { fr: "Virement", en: "Bank transfer", ar: "تحويل بنكي", es: "Transferencia" },
+  methodCheque: { fr: "Chèque", en: "Cheque", ar: "شيك", es: "Cheque" },
+  methodDirectDebit: { fr: "Prélèvement", en: "Direct debit", ar: "اقتطاع مباشر", es: "Domiciliación" },
   label: { fr: "Libellé", en: "Label", ar: "التسمية", es: "Etiqueta" },
   bankName: { fr: "Nom de la banque", en: "Bank name", ar: "اسم البنك", es: "Nombre del banco" },
   holder: { fr: "Titulaire", en: "Account holder", ar: "صاحب الحساب", es: "Titular" },
@@ -79,6 +83,8 @@ const S = {
   to: { fr: "Vers", en: "To", ar: "إلى", es: "Hacia" },
   amount: { fr: "Montant (MAD)", en: "Amount (MAD)", ar: "المبلغ (درهم)", es: "Importe (MAD)" },
   reverse: { fr: "Extourner", en: "Reverse", ar: "عكس القيد", es: "Anular" },
+  rejectReason: { fr: "Motif du refus", en: "Reason for rejection", ar: "سبب الرفض", es: "Motivo del rechazo" },
+  rejectReasonRequired: { fr: "Indiquez le motif du refus (3 caractères au moins).", en: "Give the reason for rejection (at least 3 characters).", ar: "اذكروا سبب الرفض (3 أحرف على الأقل).", es: "Indique el motivo del rechazo (al menos 3 caracteres)." },
   reverseReason: { fr: "Motif de l'extourne", en: "Reason for the reversal", ar: "سبب عكس القيد", es: "Motivo de la anulación" },
   reversed: { fr: "Extournée", en: "Reversed", ar: "معكوس", es: "Anulado" },
   reconciled: { fr: "Rapprochée", en: "Reconciled", ar: "مطابق", es: "Conciliado" },
@@ -402,7 +408,7 @@ function TresorerieInner() {
 
   const submitReject = async () => {
     if (!rejectTarget || reason.trim().length < 3) {
-      Alert.alert(tr("error"), tr("required"));
+      Alert.alert(tr("error"), tr("rejectReasonRequired"));
       return;
     }
     const ok = await run(() => apiRequest(`/expenses/${rejectTarget.id}/reject`, "POST", { reason: reason.trim() }));
@@ -588,7 +594,7 @@ function TresorerieInner() {
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={2}>{e.label}</Text>
                         <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>
-                          {e.entryNumber} · {e.entryDate} · {e.accountLabel}
+                          {e.entryNumber} · {formatDay(lang, e.entryDate)} · {e.accountLabel}
                         </Text>
                         <Text style={[styles.cardSub, { color: e.reversedBy ? colors.mutedForeground : e.reconciliation === "reconciled" ? colors.success : colors.mutedForeground }]}>
                           {e.reversedBy ? `${tr("reversed")} (${e.reversedBy})` : e.reconciliation === "reconciled" ? tr("reconciled") : ""}
@@ -701,7 +707,7 @@ function TresorerieInner() {
                           <View style={{ flex: 1 }}>
                             <Text style={[styles.cardTitle, { color: colors.foreground }]}>{l.label}</Text>
                             <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>
-                              {l.valueDate}{l.reference ? ` · ${l.reference}` : ""} · {tr(`ln_${l.status}` as keyof typeof S)}
+                              {formatDay(lang, l.valueDate)}{l.reference ? ` · ${l.reference}` : ""} · {tr(`ln_${l.status}` as keyof typeof S)}
                             </Text>
                             {l.note ? <Text style={[styles.cardSub, { color: colors.danger }]}>{l.note}</Text> : null}
                           </View>
@@ -779,9 +785,9 @@ function TresorerieInner() {
           value={payForm.paymentMethod}
           onChange={(k) => setPayForm((f) => ({ ...f, paymentMethod: k }))}
           options={[
-            { key: "virement", label: "Virement" },
-            { key: "cheque", label: "Chèque" },
-            { key: "prelevement", label: "Prélèvement" },
+            { key: "virement", label: tr("methodTransfer") },
+            { key: "cheque", label: tr("methodCheque") },
+            { key: "prelevement", label: tr("methodDirectDebit") },
             { key: "especes", label: tr("cash") },
           ]}
         />
@@ -795,7 +801,7 @@ function TresorerieInner() {
 
       {/* Reject an expense */}
       <Sheet colors={colors} bottomInset={insets.bottom} closeLabel={tr("cancel")} visible={!!rejectTarget} title={tr("reject")} onClose={() => setRejectTarget(null)}>
-        <TextInput style={[...input, { minHeight: 80 }]} multiline placeholder={tr("reverseReason")} placeholderTextColor={colors.mutedForeground} value={reason} onChangeText={setReason} />
+        <TextInput style={[...input, { minHeight: 80 }]} multiline placeholder={tr("rejectReason")} placeholderTextColor={colors.mutedForeground} value={reason} onChangeText={setReason} />
         <Btn busy={busy} label={tr("reject")} color={colors.danger} onPress={submitReject} />
       </Sheet>
 
@@ -810,7 +816,7 @@ function TresorerieInner() {
       <Sheet colors={colors} bottomInset={insets.bottom} closeLabel={tr("cancel")} visible={!!lineTarget} title={tr("match")} onClose={() => setLineTarget(null)}>
         {lineTarget && (
           <Text style={[styles.cardTitle, { color: colors.foreground }]}>
-            {lineTarget.valueDate} · {lineTarget.label} · {mad(lineTarget.amount, L)}
+            {formatDay(lang, lineTarget.valueDate)} · {lineTarget.label} · {mad(lineTarget.amount, L)}
           </Text>
         )}
         <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>{tr("candidates")}</Text>
@@ -829,7 +835,7 @@ function TresorerieInner() {
                 if (ok) setLineTarget(null);
               }}
             >
-              <Text style={[styles.cardTitle, { color: colors.foreground }]}>{c.entry_number} · {c.entry_date}</Text>
+              <Text style={[styles.cardTitle, { color: colors.foreground }]}>{c.entry_number} · {formatDay(lang, c.entry_date)}</Text>
               <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>{c.label} · {mad(c.remaining, L)}</Text>
             </TouchableOpacity>
           ))

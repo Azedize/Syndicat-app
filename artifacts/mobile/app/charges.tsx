@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Image,
   Pressable,
   RefreshControl,
@@ -589,15 +590,18 @@ function ChargesScreenInner() {
           onRetry={() => load()}
         />
       ) : (
-        <ScrollView
+        // 445 calls in a residence: a virtualized list renders only what is on screen
+        // (a ScrollView of every card took about 13 s to appear on the emulator).
+        <FlatList
+          data={filtered}
+          keyExtractor={(a) => a.id}
+          initialNumToRender={8}
+          windowSize={7}
           contentContainerStyle={[filtered.length === 0 ? { flexGrow: 1 } : styles.list, { paddingBottom: isWide ? 32 : insets.bottom + 32 }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
           showsVerticalScrollIndicator={false}
-        >
-          {filtered.length === 0 ? (
-            <EmptyState icon="credit-card" title={t("noChargesFound")} description={t("chargesEmptyHint")} />
-          ) : (
-            filtered.map((appel) => {
+          ListEmptyComponent={<EmptyState icon="credit-card" title={t("noChargesFound")} description={t("chargesEmptyHint")} />}
+          renderItem={({ item: appel }) => {
               const st = callStatus(appel.status);
               const tc = toneColors(colors, st.tone);
               const label = getStatusLabel(appel.status);
@@ -730,9 +734,8 @@ function ChargesScreenInner() {
                   </View>
                 </View>
               );
-            })
-          )}
-        </ScrollView>
+          }}
+        />
       )}
 
       <AllocationDetail appelId={detailId} onClose={() => setDetailId(null)} />

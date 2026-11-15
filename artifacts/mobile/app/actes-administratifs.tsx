@@ -152,6 +152,8 @@ function ActesAdministratifsScreenInner() {
     user?.role === "syndicate_admin" ||
     user?.role === "secretary" ||
     user?.role === "president";
+  // Changing the status or deleting an act is the syndic's (PATCH and DELETE /actes).
+  const canManage = user?.role === "syndicate_admin";
 
   const [actes, setActes] = useState<ActeAdministratif[]>([]);
   const [loading, setLoading] = useState(true);
@@ -256,11 +258,12 @@ function ActesAdministratifsScreenInner() {
         title: t("actsCreatedTitle"),
         message: t("actsCreatedMessage").replace("{numero}", created.numero),
       });
-    } catch {
+    } catch (e: any) {
       showToast({
         type: "error",
         title: t("error"),
-        message: t("actsCreateError"),
+        // The server says why (a reference number already used, an invalid date).
+        message: e?.message || t("actsCreateError"),
       });
     } finally {
       setSubmitting(false);
@@ -364,7 +367,7 @@ function ActesAdministratifsScreenInner() {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={{ flexShrink: 0 }}
+        style={{ flexGrow: 0, flexShrink: 0 }}
         contentContainerStyle={styles.filterRow}
       >
         <TouchableOpacity
@@ -426,6 +429,7 @@ function ActesAdministratifsScreenInner() {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0, flexShrink: 0 }}
         contentContainerStyle={[styles.filterRow, { paddingTop: 0 }]}
       >
         <TouchableOpacity
@@ -973,7 +977,7 @@ function ActesAdministratifsScreenInner() {
                     ) : null}
 
                     {/* Status change (admin only) */}
-                    {isAdmin && (
+                    {canManage && (
                       <View
                         style={[
                           styles.sigBox,
@@ -1082,7 +1086,7 @@ function ActesAdministratifsScreenInner() {
                     </View>
 
                     {/* Delete (admin only) */}
-                    {isAdmin && (
+                    {canManage && (
                       <TouchableOpacity
                         style={[styles.deleteBtn, { borderColor: colors.danger + "40" }]}
                         onPress={() => handleDelete(selected)}

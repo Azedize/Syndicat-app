@@ -2734,7 +2734,7 @@ export const TRANSLATIONS: Translations = {
     es: "Sin plan disponible",
   },
   customPlan: {
-    fr: "Besoin d'un plan personnalisé?",
+    fr: "Besoin d'un plan personnalisé ?",
     en: "Need a custom plan?",
     ar: "هل تحتاج خطة مخصصة؟",
     es: "¿Necesita un plan personalizado?",
@@ -10296,6 +10296,8 @@ export const TRANSLATIONS: Translations = {
     ar: "نقابتك",
     es: "Su sindicato",
   },
+  finResForbiddenTitle: { fr: "Accès réservé", en: "Restricted access", ar: "وصول مقيد", es: "Acceso restringido" },
+  finResForbidden: { fr: "Les finances de la copropriété sont réservées aux copropriétaires et à l'équipe du syndic.", en: "The condominium's finances are reserved for co-owners and the syndic's team.", ar: "مالية الإقامة مخصصة للملاك المشتركين وفريق وكيل الاتحاد.", es: "Las finanzas de la comunidad están reservadas a los copropietarios y al equipo del administrador." },
   accessRestricted: {
     fr: "Accès réservé aux administrateurs",
     en: "Access restricted to administrators",
@@ -12487,7 +12489,7 @@ export const TRANSLATIONS: Translations = {
     es: "Publicar acta",
   },
   pvPublishConfirm: {
-    fr: "Ce PV sera visible par tous les membres. Confirmer?",
+    fr: "Ce PV sera visible par tous les membres. Confirmer ?",
     en: "These minutes will be visible to all members. Confirm?",
     ar: "سيكون هذا المحضر مرئياً لجميع الأعضاء. تأكيد؟",
     es: "Estas actas serán visibles para todos los miembros. ¿Confirmar?",
@@ -24807,6 +24809,7 @@ export const TRANSLATIONS: Translations = {
     ar: "لا يوجد أي محضر حاليًا.",
     es: "Todavía no hay actas disponibles.",
   },
+  pvPresenceOne: { fr: "1 présence", en: "1 attendee", ar: "حاضر واحد", es: "1 asistente" },
   pvPresenceCount: {
     fr: "{n} présences",
     en: "{n} present",

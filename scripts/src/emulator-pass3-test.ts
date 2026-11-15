@@ -88,6 +88,34 @@ async function main() {
     if (created.length) await pool`DELETE FROM buildings WHERE id IN ${pool(created)} AND name = ${valid.name}`;
   }
 
+  // Administrative acts: a reference number names one act; values are checked.
+  const [secretary] = await pool.unsafe(
+    `SELECT email FROM users WHERE role = 'secretary' AND status = 'active' AND syndicate_id = $1 LIMIT 1`, [admin.syndicate_id]);
+  const acte = { type: "decision", numero: `EP3-${Date.now()}`, titre: "EP3 acte de test", objet: "Test", date: "2026-11-15", auteur: "EP3" };
+  const acteIds: string[] = [];
+  try {
+    if (secretary) {
+      const sec = await tokenOf(secretary.email);
+      const first = await call(sec, "POST", "/actes", acte);
+      if (first.body?.id) acteIds.push(first.body.id);
+      check("the secretary creates an administrative act", first.status === 201, String(first.status));
+      const dup = await call(sec, "POST", "/actes", { ...acte, numero: ` ${acte.numero.toLowerCase()} ` });
+      if (dup.body?.id) acteIds.push(dup.body.id);
+      check("an act reusing a reference number is refused", dup.status === 409 && dup.body?.code === "ACTE_NUMBER_TAKEN", `${dup.status} ${dup.body?.code}`);
+      for (const [label, body] of [
+        ["a date that does not exist", { ...acte, numero: `${acte.numero}-b`, date: "2026-02-30" }],
+        ["an unknown type", { ...acte, numero: `${acte.numero}-c`, type: "lettre" }],
+        ["an unknown status", { ...acte, numero: `${acte.numero}-d`, statut: "signe" }],
+      ] as const) {
+        const r = await call(sec, "POST", "/actes", body);
+        if (r.body?.id) acteIds.push(r.body.id);
+        check(`an act with ${label} is refused`, r.status === 400 && r.body?.code === "INVALID_ACTE", `${r.status} ${r.body?.code}`);
+      }
+    } else check("a secretary exists in the syndic's condominium", false);
+  } finally {
+    if (acteIds.length) await pool`DELETE FROM actes_administratifs WHERE id IN ${pool(acteIds)} AND titre = ${acte.titre}`;
+  }
+
   const actions = read("artifacts/mobile/app/actions.tsx");
   check("actions: unknown types and statuses fall back", actions.includes("const typeOf =") && actions.includes("const statusOf =") && !/TYPE_CONFIG\[a\.type\]/.test(actions));
   check("actions: dates are localized", actions.includes("formatDay(lang, a.date)"));
@@ -109,7 +137,36 @@ async function main() {
   for (const k of ["actTypeCampaign", "agendaDaysAgoN", "openElectionOne", "orgAlertExpiring", "bldAddTitle", "lotTypeDuplex"]) {
     check(`translation key ${k} exists in 4 languages`, new RegExp(`\\n  ${k}: \\{ fr: "[^"]+", en: "[^"]+", ar: "[^"]+", es: "[^"]+" \\}`).test(tr));
   }
+  const lotDetail = read("artifacts/mobile/app/lot-detail.tsx");
+  check("lot detail: the owner change names the missing reason", lotDetail.includes('tr("ownersReasonRequired")'));
+  check("lot detail: tenant move-in names the wrong field", lotDetail.includes('tr("tenantRentInvalid")') && lotDetail.includes('tr("tenantDateInvalid")'));
+  check("lot detail: ownership and lease dates are localized", lotDetail.includes("formatDay(lang, o.startDate)") && lotDetail.includes("formatDay(lang, data.tenant.leaseStart)"));
+  const charges = read("artifacts/mobile/app/charges.tsx");
+  check("charges: the fund-call list is virtualized", charges.includes("<FlatList") && !charges.includes("filtered.map((appel)"));
+  const treasury = read("artifacts/mobile/app/tresorerie.tsx");
+  check("treasury: payment methods are translated", treasury.includes('tr("methodTransfer")') && !treasury.includes('label: "Virement"'));
+  check("treasury: rejecting an expense asks for a rejection reason", treasury.includes('placeholder={tr("rejectReason")}') && treasury.includes('tr("rejectReasonRequired")'));
+  check("treasury: journal and statement dates are localized", treasury.includes("formatDay(lang, l.valueDate)") && treasury.includes("formatDay(lang, c.entry_date)"));
+  const financeHub = read("artifacts/mobile/app/(tabs)/finance.tsx");
+  check("finance: task shortcuts open the right treasury tab", financeHub.includes('"/tresorerie?tab=expenses"') && financeHub.includes('"/tresorerie?tab=reconciliation"'));
+  const mail = read("artifacts/api-server/src/lib/email/templates.ts");
+  check("meeting and AG e-mails write the date in words", (mail.match(/escapeHtml\(frenchDay\(date\)\)/g) ?? []).length === 2);
+  check("no es-MA locale left (unknown to the phone's JavaScript engine)", !["bon-livraison", "fiches-paie", "my-shop", "orders", "prestataire-detail", "template-editor", "travaux-privatifs"].some((f) => read(`artifacts/mobile/app/${f}.tsx`).includes('"es-MA"')));
   check("members: no French placeholder is stored as profession", !read("artifacts/mobile/app/(tabs)/members.tsx").includes("Non spécifié"));
+
+  // 2026-11-15, secretary pass.
+  const meetings = read("artifacts/mobile/app/meetings.tsx");
+  check("meetings: the next meeting is the soonest one", /const upcoming = meetings\s*\.filter\(\(m\) => m\.status === "scheduled"\)\s*\.sort\(/.test(meetings));
+  const pv = read("artifacts/mobile/app/pv.tsx");
+  check("minutes: written through /meetings, which takes board and committee meetings", /apiRequest\("\/meetings", "POST"/.test(pv) && !/apiRequest\("\/ag-meetings", "POST"/.test(pv));
+  check("minutes: typed resolutions are shown, not called « adopted »", pv.includes("resolutionsVoted") && pv.includes('t("pvResolutionsFieldLabel").toUpperCase()'));
+  check("minutes: only the syndic generates the PDF (the API refuses the others)", pv.includes('if (!id && user?.role === "syndicate_admin")'));
+  check("minutes: « 1 présence » in the singular", pv.includes('t("pvPresenceOne")'));
+  const actes = read("artifacts/mobile/app/actes-administratifs.tsx");
+  check("acts: status change and delete offered to the syndic only", (actes.match(/\{canManage && \(/g) ?? []).length === 2);
+  check("acts: filter rows no longer stretch down the screen", (actes.match(/style=\{\{ flexGrow: 0, flexShrink: 0 \}\}/g) ?? []).length === 2);
+  check("acts: the error toast gives the server's reason", actes.includes('message: e?.message || t("actsCreateError")'));
+  check(`translation key pvPresenceOne exists in 4 languages`, /\n  pvPresenceOne: \{ fr: "[^"]+", en: "[^"]+", ar: "[^"]+", es: "[^"]+" \}/.test(tr));
 
   const failed = checks.filter((c) => !c).length;
   console.log(`\n${checks.length - failed}/${checks.length} checks passed`);

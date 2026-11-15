@@ -2299,3 +2299,36 @@ Détail : `reports/mizan-final-production-readiness.md`.
 **Tests :** nouvelle suite `emulator-pass3` (25/25) ; régression complète 57 suites sur 58 (seul échec : election-audit S7, déjà en attente d'une décision métier).
 
 **À décider :** lot à 0 tantième accepté ; recherche dans le choix du propriétaire ; traduction de « local » en « Logement ».
+
+## 2026-11-15 — Scénarios fonctionnels par rôle sur émulateur (syndic, trésorier, président, locataire)
+
+**Vérifié à l'écran et en base :**
+- **Syndic :** propriétaires d'un lot (refus si le total ≠ 100 %), installation d'un locataire.
+- **Trésorier :** validation d'un paiement (reçu émis), paiement d'une dépense (solde débité), rapprochement d'une ligne de relevé.
+- **Président :** approbation et refus d'une dépense.
+- **Locataire :** réclamation créée ; accès aux finances refusé.
+
+**Corrigé :**
+- **Messages de formulaire :** ceux des propriétaires, du locataire et du refus de dépense désignent maintenant le champ en cause.
+- **Dates :** localisées dans la fiche du lot, le journal et le rapprochement ; les e-mails de réunion et d'AG écrivent la date en toutes lettres.
+- **Libellés :** moyens de paiement traduits ; « motif du refus » au lieu de « motif de l'extourne ».
+- **Charges :** liste de 445 appels virtualisée (environ 13 s → 5 à 7 s sur émulateur).
+- **Raccourcis :** ceux des finances ouvrent le bon onglet de la trésorerie.
+- **Locataire :** « Accès réservé » au lieu de « Chargement impossible ».
+
+**Environnement :**
+- **Bundle en cache :** Expo Go a longtemps exécuté un bundle en cache ; les observations ont été refaites après rechargement.
+- **Erreurs propres à Expo Go :** `ExpoApplication` absent, `Haptics.notificationAsync` indisponible.
+- **Captures d'interface :** `uiautomator` échouait en silence pendant les animations ; un balayage a été invalidé et refait.
+
+**Tests :** régression complète 57 suites sur 58 (seul échec : election-audit S7, déjà en attente) ; `emulator-pass3` 35/35.
+
+**À décider :** confirmation avant l'approbation d'une dépense.
+
+## 2026-11-15 (suite) — Secrétaire et membre du conseil sur émulateur
+
+- Réunions : la « prochaine réunion » est la plus proche.
+- PV : création des PV de bureau, commission et urgence via `/meetings` ; résolutions saisies affichées ; PDF généré par le syndic seul, message clair pour les autres ; accords et typographie.
+- Actes administratifs : unicité du numéro par copropriété, contrôle du type, du statut et des dates (API) ; filtres compacts ; message d'erreur du serveur affiché ; statut et suppression réservés au syndic à l'écran.
+- `emulator-pass3` étendu à 49 contrôles.
+- **À décider :** droit de vote des membres du bureau et du conseil ; publication des annonces par la secrétaire ; archivage des actes par la secrétaire.

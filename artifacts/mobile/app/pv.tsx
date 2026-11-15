@@ -44,6 +44,8 @@ interface PV {
   presences: number;
   summary: string;
   resolutions: string[];
+  /** False when the lines are the ones typed in the minutes, not recorded votes. */
+  resolutionsVoted: boolean;
   signataires: string[];
   meetingStatus: string;
 }
@@ -93,6 +95,13 @@ function meetingToPV(m: any): PV {
     .replace(/\n__meta:\{[^}]*\}/, "")
     .replace(/\n__membres_presents:\d+/, "")
     .trim();
+  const voted: any[] = m.resolutions ?? [];
+  // Minutes of a board, committee or emergency meeting keep the resolutions the
+  // secretary typed in the agenda, one per line (a general assembly's agenda is
+  // its order of business, voted separately).
+  const typed = ["board", "committee", "emergency"].includes(m.type)
+    ? String(m.agenda ?? "").split("\n").map((l: string) => l.trim()).filter(Boolean)
+    : [];
   return {
     id: m.id,
     title: m.title,
@@ -102,11 +111,14 @@ function meetingToPV(m: any): PV {
     redacteur: m.createdByName ?? "—",
     presences: m.attendeesCount ?? 0,
     summary: rawDesc || m.agenda || m.title || "",
-    resolutions: (m.resolutions ?? []).map((r: any) => {
-      const badge =
-        r.result === "adopted" ? " ✓" : r.result === "rejected" ? " ✗" : "";
-      return `${r.title}${badge}`;
-    }),
+    resolutions: voted.length
+      ? voted.map((r: any) => {
+          const badge =
+            r.result === "adopted" ? " ✓" : r.result === "rejected" ? " ✗" : "";
+          return `${r.title}${badge}`;
+        })
+      : typed,
+    resolutionsVoted: voted.length > 0,
     signataires: [],
     meetingStatus: m.status ?? "",
   };
@@ -171,7 +183,7 @@ function PVScreenInner() {
     try {
       const found = await apiRequest<{ data: { id: string }[] }>(`/documents?meetingId=${encodeURIComponent(pv.id)}&category=pv&limit=1`);
       let id = found.data?.[0]?.id;
-      if (!id && isAdmin) {
+      if (!id && user?.role === "syndicate_admin") {
         const created = await apiRequest<{ data: { id: string } }>("/documents", "POST", {
           title: pv.title,
           category: "pv",
@@ -253,7 +265,7 @@ function PVScreenInner() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await Share.share({
       title: pv.title,
-      message: `${pv.title}\nDate: ${formatDay(lang, pv.date)}\n\n${t("pvSummaryLabel")}: ${pv.summary}\n\n${t("pvResolutionsLabel")}:\n${pv.resolutions.map((r, i) => `${i + 1}. ${r}`).join("\n")}`,
+      message: `${pv.title}\nDate: ${formatDay(lang, pv.date)}\n\n${t("pvSummaryLabel")}: ${pv.summary}\n\n${pv.resolutionsVoted ? t("pvResolutionsLabel") : t("pvResolutionsFieldLabel")}:\n${pv.resolutions.map((r, i) => `${i + 1}. ${r}`).join("\n")}`,
     });
   };
 
@@ -275,12 +287,17 @@ function PVScreenInner() {
     if (!newTitle.trim() || !newSummary.trim() || creating) return;
     setCreating(true);
     try {
-      await apiRequest("/ag-meetings", "POST", {
+      // « /meetings » takes every meeting type: « /ag-meetings » only takes general
+      // assemblies, so minutes of a board, committee or emergency meeting were refused.
+      // 10:00 is the time « /ag-meetings » used to fill in.
+      await apiRequest("/meetings", "POST", {
         title: newTitle.trim(),
         type: MEETING_TYPE_MAP[newType],
         description: newSummary.trim(),
         agenda: newResolutions.join("\n"),
         date: localDate(),
+        time: "10:00",
+        location: "",
       });
       await fetchPVs();
       setShowCreate(false);
@@ -465,7 +482,7 @@ function PVScreenInner() {
                       { color: colors.mutedForeground },
                     ]}
                   >
-                    {pv.presences} {t("pvPresences")}
+                    {pv.presences === 1 ? t("pvPresenceOne") : t("pvPresenceCount").replace("{n}", String(pv.presences))}
                   </Text>
                 </View>
                 <View style={styles.cardMeta}>
@@ -603,7 +620,7 @@ function PVScreenInner() {
                         <Text
                           style={[styles.pvHeroMetaText, { color: tc.color }]}
                         >
-                          {t("pvPresenceCount").replace("{n}", String(selectedPV.presences))}
+                          {selectedPV.presences === 1 ? t("pvPresenceOne") : t("pvPresenceCount").replace("{n}", String(selectedPV.presences))}
                         </Text>
                       </View>
                       <View style={styles.pvHeroMeta}>
@@ -654,7 +671,7 @@ function PVScreenInner() {
                     { color: colors.mutedForeground },
                   ]}
                 >
-                  {t("pvResolutionsLabel")}
+                  {selectedPV.resolutionsVoted ? t("pvResolutionsLabel") : t("pvResolutionsFieldLabel").toUpperCase()}
                 </Text>
                 {selectedPV.resolutions.map((r, i) => (
                   <View key={i} style={styles.resolutionRow}>
@@ -1118,6 +1135,7 @@ const styles = StyleSheet.create({
   modalHeader: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     padding: 20,
     borderBottomWidth: 1,
   },

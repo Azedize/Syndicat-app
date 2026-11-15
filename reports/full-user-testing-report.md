@@ -82,3 +82,57 @@ Constat préalable : plusieurs corrections annoncées lors de la passe précéde
 Données de test créées dans `syndycat_test` : immeuble « Batiment C QA », lot « C-101 », membre « Karim Test QA ».
 
 Non vérifié : locale `en-MA` (même motif que `es-MA`) ; parcours des autres rôles en espagnol ; iOS ; téléphone réel.
+
+### 5.b Suite du 14–15 novembre : scénarios fonctionnels par rôle
+
+Constat d'environnement : jusqu'au rechargement forcé, Expo Go exécutait un bundle en cache. Les observations faites avant ont été refaites avec le code à jour. Au démarrage, le code actuel affiche deux erreurs propres à Expo Go (module natif `ExpoApplication` absent, `Haptics.notificationAsync` indisponible) : l'application fonctionne derrière ; une vraie version compilée n'est pas concernée, mais cela n'a pas été vérifié.
+
+| Rôle | Écran | Scénario | Résultat | Problème | Correction | Retest |
+|---|---|---|---|---|---|---|
+| Syndic | Lot | Propriétaires 60 % / 30 % | TESTED_PASS | Refusé (total ≠ 100 %) | — | — |
+| Syndic | Lot | Propriétaires 60 % / 40 % sans motif | TESTED_FAIL | Message « total des quotes-parts = 100 % » alors que seul le motif manquait | Message propre à chaque champ | PASS |
+| Syndic | Lot | Dates des propriétaires et du bail ; montants en anglais | TESTED_FAIL | « since 2026-11-14 », « 0,00 MAD » | Dates localisées ; format de montant par langue | PASS |
+| Syndic | Lot | Installer un locataire (loyer −500, 30 février) | TESTED_FAIL | Message générique « champs invalides » | Message propre à chaque champ ; virgule décimale acceptée | PASS ; lot passé à « loué » |
+| Syndic | E-mails | Invitation à une réunion, convocation AG | TESTED_FAIL | Date brute « 2026-12-01 » | « 1 décembre 2026 » | Test automatisé (aucun e-mail envoyé : domaine réservé) |
+| Trésorier | 93 écrans, anglais | Ouverture de chaque écran | TESTED_PASS | Aucun plantage | — | — |
+| Trésorier | Charges | Liste de 445 appels | TESTED_FAIL | Environ 13 s avant affichage (toutes les cartes rendues d'un coup) | Liste virtualisée | PASS (5 à 7 s, capture comprise) |
+| Trésorier | Charges | Rejet sans motif, puis validation | TESTED_PASS | Rejet bloqué ; validation : reçu REC-2026-000343, taux 85 % → 86 % | — | — |
+| Trésorier | Finances | Raccourcis « dépenses à approuver / à payer », « lignes à rapprocher » | TESTED_FAIL | Ouvraient l'onglet Comptes | Ouvrent le bon onglet | PASS |
+| Trésorier | Trésorerie | Payer une dépense | TESTED_FAIL puis PASS | Moyens de paiement en français dans l'interface anglaise | Traduits | PASS : DEP-2026-0007 payée, solde −770 MAD |
+| Trésorier | Trésorerie | Rapprocher une ligne de relevé | TESTED_PASS | Dates brutes dans le journal, le rapprochement et les suggestions | Dates localisées | PASS |
+| Trésorier | Trésorerie | Approuver une dépense | TESTED_PASS | Aucun bouton : réservé au syndic et au président (règle de l'API) | — | — |
+| Président | Trésorerie | Approuver une dépense | TESTED_PASS | Approuvée en un appui, sans confirmation | — | À décider |
+| Président | Trésorerie | Rejeter sans motif, puis avec motif | TESTED_FAIL puis PASS | Libellé « motif de l'extourne » ; message générique | « Motif du refus » ; message précis | PASS : DEP-2025-0013 rejetée |
+| Locataire | 93 écrans, français | Ouverture de chaque écran | TESTED_PASS | — | — | — |
+| Locataire | Finances de la copropriété | Ouverture par lien | TESTED_FAIL | « Chargement impossible » alors que le refus est voulu | « Accès réservé » et explication | PASS |
+| Locataire | Réclamations | Description trop courte, puis complète | TESTED_PASS | Refus clair ; RCL-2026-000012 créée | — | — |
+
+Données de test ajoutées : propriétaires et locataire « Salma Locataire QA » sur le lot C-101 ; réclamation RCL-2026-000012 ; paiement C402 validé ; dépenses DEP-2026-0007 payée, DEP-2025-0004 approuvée, DEP-2025-0013 rejetée ; une ligne de relevé rapprochée.
+
+### 5.c 15 novembre : secrétaire et membre du conseil (émulateur Android, Expo Go)
+
+**Vérifié à l'écran et en base de test :**
+- **Réunions (secrétaire)** : création d'une réunion de bureau, refus d'une date impossible (30 février), confirmation de présence (0 → 1), modification de l'heure (19:00 en base).
+- **Procès-verbaux** : rédaction d'un PV de bureau avec deux résolutions, puis publication après confirmation (réunion passée à « terminée » en base).
+- **Publications** : bouton désactivé tant que les champs sont vides ; communiqué publié.
+- **Actes administratifs** : numéro de référence en double refusé avec un message précis, puis acte créé en brouillon.
+- **Portefeuille** : affiche « Vous n'êtes membre d'aucune société de syndic » pour la secrétaire, comme prévu.
+
+**Corrigé :**
+- « Prochaine réunion » montrait la réunion la plus lointaine (5 décembre) au lieu de la plus proche (30 novembre).
+- Un PV de bureau, de commission ou d'urgence était refusé (« Données invalides ») : l'écran passait par la route des AG, qui n'accepte que les assemblées générales.
+- Les résolutions saisies dans un PV n'étaient jamais affichées ; elles le sont maintenant sous « Résolutions », sans être présentées comme adoptées par un vote.
+- « Télécharger PDF » répondait « Accès refusé » à la secrétaire et au président (l'API réserve la génération au syndic) ; ils voient maintenant « Le procès-verbal … n'a pas encore été établi par le syndic ».
+- « 1 présences » → « 1 présence » ; bouton de fermeture du formulaire de PV collé au titre ; « Confirmer? » et « personnalisé? » sans espace.
+- Actes administratifs : les rangées de filtres occupaient la moitié de l'écran ; un numéro de référence déjà utilisé, une date impossible, un type ou un statut inconnu étaient acceptés par l'API (désormais refusés, codes `ACTE_NUMBER_TAKEN` et `INVALID_ACTE`) ; le message d'erreur était générique ; les boutons « changer le statut » et « supprimer » étaient proposés à la secrétaire et au président, que l'API refuse.
+
+**Questions ouvertes (règles métier, non modifiées) :**
+- **Droit de vote** : seuls les comptes de rôle « membre » peuvent voter. Les six membres du bureau et du conseil possèdent chacun un lot mais sont « non éligibles » à l'élection du conseil.
+- **Annonces** : l'API réserve la publication au syndic, alors que le menu indique que la secrétaire publie les annonces.
+- **Actes administratifs** : le code indique que la secrétaire archive les actes, mais l'API réserve le changement de statut au syndic.
+
+**Données de test laissées en base de test :** réunion « Reunion bureau QA secretaire », PV « PV bureau QA 15 novembre », communiqué « Communique QA secretariat », actes « Decision QA entretien hall » (créé en double ACT-2026-001 avant la correction) et « Decision QA doublon » (DEC-2026-QA1).
+
+**Balayage membre du conseil (français, 93 écrans) :** aucun défaut ; seul signalement, le filtre « Refusés » de « Travaux privatifs » (faux positif).
+
+**Tests :** `emulator-pass3` 49/49 ; `server-errors-i18n` 14/14.

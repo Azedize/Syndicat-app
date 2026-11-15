@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text,
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { lotTypeLabel } from "@/lib/lotType";
+import { formatDay } from "@/lib/formatDay";
 import { useLanguage } from "@/context/LanguageContext";
 import { useToast } from "@/context/ToastContext";
 import { useColors } from "@/hooks/useColors";
@@ -75,6 +76,12 @@ const S = {
   effectiveDate: { fr: "Date d'effet (AAAA-MM-JJ, défaut : aujourd'hui)", en: "Effective date (YYYY-MM-DD, default today)", ar: "تاريخ السريان (افتراضياً اليوم)", es: "Fecha de efecto (por defecto hoy)" },
   share: { fr: "Quote-part %", en: "Share %", ar: "الحصة %", es: "Cuota %" },
   addOwner: { fr: "Ajouter", en: "Add", ar: "إضافة", es: "Añadir" },
+  tenantNameRequired: { fr: "Indiquez le nom du locataire (2 caractères au moins).", en: "Enter the tenant's name (at least 2 characters).", ar: "أدخلوا اسم المكتري (حرفان على الأقل).", es: "Indique el nombre del inquilino (al menos 2 caracteres)." },
+  tenantRentInvalid: { fr: "Le loyer doit être un montant positif.", en: "The rent must be a positive amount.", ar: "يجب أن يكون الكراء مبلغًا موجبًا.", es: "El alquiler debe ser un importe positivo." },
+  tenantDateInvalid: { fr: "Date de début de bail invalide (AAAA-MM-JJ).", en: "Invalid lease start date (YYYY-MM-DD).", ar: "تاريخ بداية الكراء غير صالح (YYYY-MM-DD).", es: "Fecha de inicio del contrato no válida (AAAA-MM-DD)." },
+  ownersPickOne: { fr: "Choisissez au moins un copropriétaire.", en: "Pick at least one co-owner.", ar: "اختاروا مالكًا واحدًا على الأقل.", es: "Elija al menos un copropietario." },
+  ownersReasonRequired: { fr: "Indiquez le motif du changement (3 caractères au moins).", en: "Give the reason for the change (at least 3 characters).", ar: "اذكروا سبب التغيير (3 أحرف على الأقل).", es: "Indique el motivo del cambio (al menos 3 caracteres)." },
+  ownersDateInvalid: { fr: "Date d'effet invalide (AAAA-MM-JJ).", en: "Invalid effective date (YYYY-MM-DD).", ar: "تاريخ السريان غير صالح (YYYY-MM-DD).", es: "Fecha de efecto no válida (AAAA-MM-DD)." },
   sharesTotal: { fr: "Total des quotes-parts", en: "Total shares", ar: "مجموع الحصص", es: "Total de cuotas" },
   outstandingConfirmTitle: { fr: "Impayés sur ce lot", en: "Unpaid calls on this unit", ar: "مستحقات غير مؤداة", es: "Impagos en este lote" },
   confirmContinue: { fr: "Confirmer", en: "Confirm", ar: "تأكيد", es: "Confirmar" },
@@ -188,7 +195,7 @@ function LotDetailInner() {
   const card = [styles.card, { backgroundColor: colors.card, borderColor: colors.border }];
   const input = [formStyles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }];
   const statusLabel = isArchived ? tr("archived") : lot.status === "rented" ? tr("rented") : lot.status === "vacant" ? tr("vacant") : tr("occupied");
-  const mad = (v: any) => `${Number(v || 0).toLocaleString(L === "ar" ? "ar-MA" : "fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
+  const mad = (v: any) => `${Number(v || 0).toLocaleString(L === "ar" ? "ar-MA" : L === "en" ? "en-GB" : L === "es" ? "es" : "fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
 
   // ─── Actions ────────────────────────────────────────────────────────────────
   const openEdit = () => {
@@ -238,9 +245,14 @@ function LotDetailInner() {
   };
   const sharesTotal = ownerRows.reduce((s, o) => s + (Number(o.share.replace(",", ".")) || 0), 0);
   const submitOwners = async (acknowledgeOutstanding = false) => {
-    if (ownerRows.length === 0 || ownerReason.trim().length < 3 || Math.round(sharesTotal * 100) !== 10000 || (ownerDate && !isValidYmd(ownerDate))) {
-      return Alert.alert(tr("error"), `${tr("required")} (${tr("sharesTotal")} = 100 %)`);
-    }
+    // Name the field that is wrong: the reason was required but the message only spoke of the total.
+    const problem =
+      ownerRows.length === 0 ? tr("ownersPickOne")
+      : Math.round(sharesTotal * 100) !== 10000 ? `${tr("sharesTotal")} = 100 %`
+      : ownerReason.trim().length < 3 ? tr("ownersReasonRequired")
+      : ownerDate && !isValidYmd(ownerDate) ? tr("ownersDateInvalid")
+      : null;
+    if (problem) return Alert.alert(tr("error"), problem);
     const r = await run(() =>
       apiRequest(`/lots/${lot.id}/owners`, "PUT", {
         owners: ownerRows.map((o) => ({ memberId: o.memberId, sharePercent: o.share.replace(",", ".") })),
@@ -261,14 +273,17 @@ function LotDetailInner() {
   };
 
   const submitMoveIn = async () => {
-    if (tenantForm.name.trim().length < 2 || (tenantForm.leaseStart && !isValidYmd(tenantForm.leaseStart)) || (tenantForm.rent && !(Number(tenantForm.rent) >= 0))) {
-      return Alert.alert(tr("error"), tr("required"));
-    }
+    const problem =
+      tenantForm.name.trim().length < 2 ? tr("tenantNameRequired")
+      : tenantForm.rent && !(Number(tenantForm.rent.replace(",", ".")) >= 0) ? tr("tenantRentInvalid")
+      : tenantForm.leaseStart && !isValidYmd(tenantForm.leaseStart) ? tr("tenantDateInvalid")
+      : null;
+    if (problem) return Alert.alert(tr("error"), problem);
     const r = await run(() =>
       apiRequest(`/lots/${lot.id}/tenancy`, "POST", {
         tenant: { name: tenantForm.name.trim(), ...(tenantForm.email.trim() ? { email: tenantForm.email.trim() } : {}), ...(tenantForm.phone.trim() ? { phone: tenantForm.phone.trim() } : {}) },
         ...(tenantForm.leaseStart ? { leaseStart: tenantForm.leaseStart } : {}),
-        ...(tenantForm.rent ? { monthlyRent: Number(tenantForm.rent) } : {}),
+        ...(tenantForm.rent ? { monthlyRent: Number(tenantForm.rent.replace(",", ".")) } : {}),
       }),
     );
     if (r.ok) setTenantOpen(false);
@@ -353,7 +368,7 @@ function LotDetailInner() {
               <Text style={{ color: colors.mutedForeground }}>{tr("noOwner")}</Text>
             ) : (
               data.owners.map((o: any) => (
-                <Row key={o.ownershipId ?? o.memberId} label={`${o.name}${o.email ? ` · ${o.email}` : ""}`} value={`${Number(o.sharePercent)} % · ${tr("since")} ${o.startDate}`} />
+                <Row key={o.ownershipId ?? o.memberId} label={`${o.name}${o.email ? ` · ${o.email}` : ""}`} value={`${Number(o.sharePercent)} % · ${tr("since")} ${formatDay(lang, o.startDate)}`} />
               ))
             )}
             {perms.canManageOwnership && !isArchived && <ActionButton label={tr("changeOwners")} icon="users" onPress={openOwners} busy={busy} />}
@@ -362,7 +377,7 @@ function LotDetailInner() {
                 <Text style={[styles.sub, { color: colors.mutedForeground }]}>{tr("ownershipHistory")}</Text>
                 {data.ownershipHistory.map((h: any) => (
                   <Text key={h.id} style={[styles.small, { color: colors.mutedForeground }]}>
-                    {h.name} — {Number(h.sharePercent)} % — {h.startDate} → {h.endDate ?? tr("current")}{h.endReason ? ` (${h.endReason})` : ""}
+                    {h.name} — {Number(h.sharePercent)} % — {formatDay(lang, h.startDate)} → {h.endDate ? formatDay(lang, h.endDate) : tr("current")}{h.endReason ? ` (${h.endReason})` : ""}
                   </Text>
                 ))}
               </>
@@ -372,7 +387,7 @@ function LotDetailInner() {
 
         <View style={card}>
           <Text style={[styles.section, { color: colors.foreground }]}>{tr("occupancy")}</Text>
-          <Row label={statusLabel} value={data.tenant ? `${data.tenant.name} · ${tr("since")} ${data.tenant.leaseStart ?? "—"}${data.tenant.leaseEnd ? ` ${tr("until")} ${data.tenant.leaseEnd}` : ""}` : tr("noTenant")} />
+          <Row label={statusLabel} value={data.tenant ? `${data.tenant.name} · ${tr("since")} ${data.tenant.leaseStart ? formatDay(lang, data.tenant.leaseStart) : "—"}${data.tenant.leaseEnd ? ` ${tr("until")} ${formatDay(lang, data.tenant.leaseEnd)}` : ""}` : tr("noTenant")} />
           {perms.canManageTenancy && !isArchived && (
             <View style={styles.actions}>
               {data.tenant ? (

@@ -81,9 +81,9 @@ export default function FinanceScreen() {
   const todo = s
     ? [
         s.pendingPayments.count > 0 && { key: "pay", icon: "check-square" as const, tone: "info" as StatusTone, title: n("uiPaymentsToValidate", s.pendingPayments.count), subtitle: money(s.pendingPayments.total), route: "/charges" },
-        s.expenses.toApprove > 0 && { key: "exp", icon: "file-text" as const, tone: "warning" as StatusTone, title: n("uiExpensesToApprove", s.expenses.toApprove), route: "/tresorerie" },
-        s.expenses.toPay > 0 && { key: "topay", icon: "send" as const, tone: "warning" as StatusTone, title: n("uiExpensesToPay", s.expenses.toPay), subtitle: money(s.expenses.toPayTotal), route: "/tresorerie" },
-        s.statementLinesToReview > 0 && { key: "lines", icon: "git-pull-request" as const, tone: "neutral" as StatusTone, title: n("uiLinesToReview", s.statementLinesToReview), route: "/tresorerie" },
+        s.expenses.toApprove > 0 && { key: "exp", icon: "file-text" as const, tone: "warning" as StatusTone, title: n("uiExpensesToApprove", s.expenses.toApprove), route: "/tresorerie?tab=expenses" },
+        s.expenses.toPay > 0 && { key: "topay", icon: "send" as const, tone: "warning" as StatusTone, title: n("uiExpensesToPay", s.expenses.toPay), subtitle: money(s.expenses.toPayTotal), route: "/tresorerie?tab=expenses" },
+        s.statementLinesToReview > 0 && { key: "lines", icon: "git-pull-request" as const, tone: "neutral" as StatusTone, title: n("uiLinesToReview", s.statementLinesToReview), route: "/tresorerie?tab=reconciliation" },
       ].filter(Boolean) as { key: string; icon: keyof typeof Feather.glyphMap; tone: StatusTone; title: string; subtitle?: string; route: string }[]
     : [];
 

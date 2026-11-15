@@ -615,6 +615,12 @@ export function electionNotificationTemplate(
   };
 }
 
+/** « 2026-12-01 » → « 1 décembre 2026 » (these templates are written in French). */
+function frenchDay(ymd: string): string {
+  const d = new Date(`${String(ymd).slice(0, 10)}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? ymd : d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 export function meetingInvitationTemplate(
   title: string,
   date: string,
@@ -628,7 +634,7 @@ export function meetingInvitationTemplate(
       <p>Vous êtes invité(e) à la réunion suivante :</p>
       <p style="background:#f4f4f7;border-radius:8px;padding:16px;">
         <strong>${escapeHtml(title)}</strong><br/>
-        📅 ${escapeHtml(date)}${time ? ` à ${escapeHtml(time)}` : ""}<br/>
+        📅 ${escapeHtml(frenchDay(date))}${time ? ` à ${escapeHtml(time)}` : ""}<br/>
         ${location ? `📍 ${escapeHtml(location)}<br/>` : ""}
       </p>
       ${agenda ? `<p><strong>Ordre du jour :</strong><br/>${escapeHtml(agenda).replace(/\n/g, "<br/>")}</p>` : ""}
@@ -656,7 +662,7 @@ export function agmInvitationTemplate(
       <p style="background:#f4f4f7;border-radius:8px;padding:16px;">
         <strong>${escapeHtml(typeLabel[type] ?? "Assemblée Générale")}</strong><br/>
         ${escapeHtml(title)}<br/>
-        📅 ${escapeHtml(date)}${time ? ` à ${escapeHtml(time)}` : ""}<br/>
+        📅 ${escapeHtml(frenchDay(date))}${time ? ` à ${escapeHtml(time)}` : ""}<br/>
         ${location ? `📍 ${escapeHtml(location)}<br/>` : ""}
       </p>
       <p>Merci de confirmer votre présence ou de désigner un mandataire (pouvoir) via l'application.</p>

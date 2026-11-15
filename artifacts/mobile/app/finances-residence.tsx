@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ErrorState } from "@/components/DataState";
+import EmptyState from "@/components/EmptyState";
 import ExpenseDetailSheet from "@/features/finances/components/ExpenseDetailSheet";
 import ScreenHeader from "@/components/ScreenHeader";
 import { BalanceMeter, Card, ListItem, SectionHeader, StatusBadge } from "@/components/ui";
@@ -64,6 +65,9 @@ export default function FinancesResidenceScreen() {
       <ScreenHeader title={t("finResTitle")} subtitle={d ? t("finResSubtitle").replace("{year}", String(d.year)) : undefined} />
       {q.isLoading ? (
         <ActivityIndicator style={{ marginTop: 48 }} color={colors.tint} />
+      ) : (q.error as { code?: string } | null)?.code === "FINANCE_READ_FORBIDDEN" ? (
+        // Tenants are refused on purpose: say so instead of « loading failed ».
+        <EmptyState icon="lock" title={t("finResForbiddenTitle")} description={t("finResForbidden")} />
       ) : q.isError || !d ? (
         <ErrorState title={t("uiLoadErrorTitle")} description={t("uiLoadErrorHint")} retryLabel={t("retry")} onRetry={() => q.refetch()} />
       ) : (
