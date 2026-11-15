@@ -7,6 +7,7 @@ import {
   desc,
   and,
   gte,
+  inArray,
   sql,
 } from "drizzle-orm";
 import { requireAuth, requireRole, SYNDICATE_TEAM_ROLES } from "../../middleware/auth.js";
@@ -70,13 +71,17 @@ router.get("/audit", requireAuth, requireRole("super_admin", "syndicate_admin", 
       return void res.status(403).json({ error: "Syndicat non défini dans le token" });
     }
     // Optional: filter by actor userId or date range
-    const { actorId, since } = req.query as Record<string, string | undefined>;
+    const { actorId, since, entity } = req.query as Record<string, string | undefined>;
 
     const conditions: ReturnType<typeof eq>[] = [];
     if (req.user!.role !== "super_admin") {
       conditions.push(eq(auditLogsTable.syndicateId, syndicateId!));
     }
     if (actorId) conditions.push(eq(auditLogsTable.userId, actorId));
+    // The screen's filters (elections, members, payments…) name a few entity types each:
+    // filtering here covers the whole log, not just the page already loaded.
+    const entities = (entity ?? "").split(",").map((e) => e.trim()).filter(Boolean).slice(0, 20);
+    if (entities.length) conditions.push(inArray(auditLogsTable.entity, entities) as ReturnType<typeof eq>);
     if (since) {
       const d = new Date(since);
       if (!isNaN(d.getTime())) conditions.push(gte(auditLogsTable.createdAt, d));

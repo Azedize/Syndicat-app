@@ -41,7 +41,7 @@ import {
 import { useColors } from "@/hooks/useColors";
 import { useMyCharges } from "@/hooks/useMyCharges";
 import { audit as auditApi } from "@/services/api";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
 import ResidenceScene from "@/components/signature/ResidenceScene";
 import { DURATION, STAGGER } from "@/constants/motion";
 import { useResidence } from "@/hooks/useResidence";
@@ -403,6 +403,8 @@ function mapAuditActivity(raw: {
 export default function DashboardScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  // With "remove animations" on, delayed entering animations stayed invisible.
+  const reduced = useReducedMotion();
   const { user } = useAuth();
   const myCharges = useMyCharges(user?.role === "member");
   const residence = useResidence(user?.role);
@@ -896,7 +898,7 @@ export default function DashboardScreen() {
           ) : (
             <>
               {/* ── To do ── */}
-              <Animated.View entering={FadeInDown.duration(DURATION.base).delay(0*STAGGER)} style={styles.section}>
+              <Animated.View entering={reduced ? undefined : FadeInDown.duration(DURATION.base).delay(0*STAGGER)} style={styles.section}>
                 <SectionHeader eyebrow={t("uiPriorities")} title={t("uiToDo")} />
                 <Card padding="none" elevation="raised">
                   {priorities.length === 0 ? (
@@ -925,7 +927,7 @@ export default function DashboardScreen() {
               </Animated.View>
 
               {/* ── Key figures (same sources as before) ── */}
-              <Animated.View entering={FadeInDown.duration(DURATION.base).delay(1*STAGGER)} style={styles.section}>
+              <Animated.View entering={reduced ? undefined : FadeInDown.duration(DURATION.base).delay(1*STAGGER)} style={styles.section}>
                 <SectionHeader eyebrow={roleLabel} title={t("uiKeyFigures")} />
                 {isSuperAdmin ? (
                   <>
@@ -985,7 +987,7 @@ export default function DashboardScreen() {
 
               {/* ── Next meetings ── */}
               {showMeetings ? (
-                <Animated.View entering={FadeInDown.duration(DURATION.base).delay(2*STAGGER)} style={styles.section}>
+                <Animated.View entering={reduced ? undefined : FadeInDown.duration(DURATION.base).delay(2*STAGGER)} style={styles.section}>
                   <SectionHeader title={t("nextMeetings")} actionLabel={t("seeAll")} onAction={() => go("/meetings")} />
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingEnd: 4 }}>
                     {upcomingMeetings.slice(0, 3).map((m) => (
@@ -1024,7 +1026,7 @@ export default function DashboardScreen() {
               ) : null}
 
               {/* ── Quick access ── */}
-              <Animated.View entering={FadeInDown.duration(DURATION.base).delay(3*STAGGER)} style={styles.section}>
+              <Animated.View entering={reduced ? undefined : FadeInDown.duration(DURATION.base).delay(3*STAGGER)} style={styles.section}>
                 <SectionHeader title={t("uiQuickActions")} />
                 <View style={styles.actionsGrid}>
                   {quickActions.map((a) => {
@@ -1053,7 +1055,7 @@ export default function DashboardScreen() {
               </Animated.View>
 
               {/* ── Recent activity ── */}
-              <Animated.View entering={FadeInDown.duration(DURATION.base).delay(4*STAGGER)} style={styles.section}>
+              <Animated.View entering={reduced ? undefined : FadeInDown.duration(DURATION.base).delay(4*STAGGER)} style={styles.section}>
                 <SectionHeader title={t("uiRecentActivity")} actionLabel={t("seeAll")} onAction={() => go("/activity")} />
                 <Card padding="none">
                   {activityLoading ? (

@@ -2106,7 +2106,7 @@ export default function DocumentsScreen() {
       ) : null}
 
       {/* ── Document detail modal — premium enterprise redesign ── */}
-      <Modal
+      <Modal onRequestClose={() => setSelected(null)}
         visible={!!selected}
         animationType="slide"
         presentationStyle="pageSheet"
@@ -3038,7 +3038,7 @@ export default function DocumentsScreen() {
       </Modal>
 
       {/* ── Signature modal ── */}
-      <Modal
+      <Modal onRequestClose={() => setShowSign(false)}
         visible={showSign}
         animationType="slide"
         presentationStyle="pageSheet"
@@ -3144,7 +3144,7 @@ export default function DocumentsScreen() {
       />
 
       {/* ── Edit modal ── */}
-      <Modal
+      <Modal onRequestClose={() => setShowEdit(false)}
         visible={showEdit}
         animationType="slide"
         presentationStyle="pageSheet"
@@ -3229,7 +3229,7 @@ export default function DocumentsScreen() {
       </Modal>
 
       {/* ── Reject reason modal ── */}
-      <Modal visible={showRejectModal} transparent animationType="fade">
+      <Modal onRequestClose={() => setShowRejectModal(false)} visible={showRejectModal} transparent animationType="fade">
         <View style={styles.overlay}>
           <View style={[styles.overlayCard, { backgroundColor: colors.card }]}>
             <Text style={[styles.overlayTitle, { color: colors.foreground }]}>
@@ -3304,7 +3304,7 @@ export default function DocumentsScreen() {
       </Modal>
 
       {/* ── Version history modal ── */}
-      <Modal
+      <Modal onRequestClose={() => setShowVersions(false)}
         visible={showVersions}
         animationType="slide"
         presentationStyle="pageSheet"
@@ -3419,7 +3419,7 @@ export default function DocumentsScreen() {
       </Modal>
 
       {/* ── QR Code modal ── */}
-      <Modal visible={showQR} transparent animationType="fade">
+      <Modal onRequestClose={() => setShowQR(false)} visible={showQR} transparent animationType="fade">
         <View style={styles.overlay}>
           <View
             style={[
@@ -3514,7 +3514,7 @@ export default function DocumentsScreen() {
       </Modal>
 
       {/* ── Comments modal ── */}
-      <Modal
+      <Modal onRequestClose={() => setShowComments(false)}
         visible={showComments}
         animationType="slide"
         presentationStyle="pageSheet"

@@ -23,7 +23,9 @@ import { useColors } from "@/hooks/useColors";
 import { useRequireRole } from "@/hooks/useRequireRole";
 import { useLanguage } from "@/context/LanguageContext";
 import { useToast } from "@/context/ToastContext";
+import { useData } from "@/context/DataContext";
 import { apiRequest } from "@/lib/api";
+import { formatDay } from "@/lib/formatDay";
 import { ErrorState, LoadingState } from "@/components/DataState";
 
 // Every role the API returns (the list crashed on president/treasurer/…).
@@ -38,6 +40,7 @@ interface User {
   role: Role;
   status: Status;
   syndicate: string;
+  syndicateId: string | null;
   joinDate: string;
   lastLogin: string;
   avatar: string;
@@ -59,6 +62,15 @@ const STRINGS = {
   deleteUserTitle: { fr: "Supprimer l'utilisateur", en: "Delete User", ar: "حذف المستخدم", es: "Eliminar usuario" },
   deleteUserConfirm: { fr: "Êtes-vous sûr de vouloir supprimer {name} ?", en: "Are you sure you want to delete {name}?", ar: "هل أنت متأكد أنك تريد حذف {name}؟", es: "¿Está seguro de que desea eliminar a {name}?" },
   cancel: { fr: "Annuler", en: "Cancel", ar: "إلغاء", es: "Cancelar" },
+  platformAccountLocked: { fr: "Compte de la plateforme : son statut et son rôle ne se modifient pas depuis cet écran.", en: "Platform account: its status and role are not changed from this screen.", ar: "حساب المنصة: لا تُعدَّل حالته ودوره من هذه الشاشة.", es: "Cuenta de la plataforma: su estado y su rol no se modifican desde esta pantalla." },
+  residenceLabel: { fr: "Copropriété *", en: "Condominium *", ar: "الإقامة *", es: "Comunidad *" },
+  residenceSearch: { fr: "Rechercher une copropriété…", en: "Search a condominium…", ar: "ابحث عن إقامة…", es: "Buscar una comunidad…" },
+  residenceRequired: { fr: "Choisissez la copropriété du compte.", en: "Choose the account's condominium.", ar: "اختاروا إقامة الحساب.", es: "Elija la comunidad de la cuenta." },
+  confirmAction: { fr: "Confirmer", en: "Confirm", ar: "تأكيد", es: "Confirmar" },
+  roleChangeTitle: { fr: "Changer le rôle", en: "Change role", ar: "تغيير الدور", es: "Cambiar el rol" },
+  roleChangeConfirm: { fr: "{name} aura le rôle « {role} ». Confirmer ?", en: "{name} will have the role “{role}”. Confirm?", ar: "سيصبح دور {name} «{role}». هل تؤكدون؟", es: "{name} tendrá el rol «{role}». ¿Confirmar?" },
+  suspendTitle: { fr: "Suspendre le compte", en: "Suspend account", ar: "تعليق الحساب", es: "Suspender la cuenta" },
+  suspendConfirm: { fr: "{name} ne pourra plus se connecter. Confirmer ?", en: "{name} will no longer be able to sign in. Confirm?", ar: "لن يتمكن {name} من تسجيل الدخول. هل تؤكدون؟", es: "{name} ya no podrá iniciar sesión. ¿Confirmar?" },
   delete: { fr: "Supprimer", en: "Delete", ar: "حذف", es: "Eliminar" },
   requiredFields: { fr: "Champs requis", en: "Required Fields", ar: "الحقول المطلوبة", es: "Campos obligatorios" },
   nameEmailRequired: { fr: "Le nom et l'email sont obligatoires.", en: "Name and email are required.", ar: "الاسم والبريد الإلكتروني مطلوبان.", es: "El nombre y el correo electrónico son obligatorios." },
@@ -74,8 +86,10 @@ const STRINGS = {
   createError: { fr: "Impossible de créer cet utilisateur pour le moment. Vérifiez les informations puis réessayez.", en: "This user could not be created right now. Check the information and try again.", ar: "تعذر إنشاء هذا المستخدم حالياً. تحقق من المعلومات ثم حاول مرة أخرى.", es: "No se puede crear este usuario ahora. Compruebe los datos e inténtelo de nuevo." },
   roleUnavailable: { fr: "Votre rôle ne permet pas de gérer ce niveau d'accès.", en: "Your role cannot manage this access level.", ar: "لا يسمح دورك بإدارة مستوى الوصول هذا.", es: "Su rol no permite gestionar este nivel de acceso." },
   never: { fr: "Jamais", en: "Never", ar: "أبداً", es: "Nunca" },
+  noSyndicate: { fr: "Plateforme", en: "Platform", ar: "المنصة", es: "Plataforma" },
+  resetEmailError: { fr: "Le lien de réinitialisation n'a pas pu être envoyé.", en: "The reset link could not be sent.", ar: "تعذر إرسال رابط إعادة التعيين.", es: "No se pudo enviar el enlace de restablecimiento." },
   userCreated: { fr: "Utilisateur créé", en: "User Created", ar: "تم إنشاء المستخدم", es: "Usuario creado" },
-  userAddedPending: { fr: "{name} a été ajouté avec le statut \"En attente de validation\".", en: "{name} has been added with \"Pending validation\" status.", ar: "تم إضافة {name} مع حالة \"في انتظار التحقق\".", es: "{name} ha sido añadido con el estado \"Pendiente de validación\"." },
+  userAddedPending: { fr: "{name} a été ajouté.", en: "{name} has been added.", ar: "تمت إضافة {name}.", es: "{name} ha sido añadido." },
   all: { fr: "Tous", en: "All", ar: "الكل", es: "Todos" },
   superAdmins: { fr: "Super Admins", en: "Super Admins", ar: "المديرون العامون", es: "Super Admins" },
   admins: { fr: "Admins", en: "Admins", ar: "المديرون", es: "Admins" },
@@ -160,6 +174,13 @@ export default function UtilisateursScreen() {
   const [newEmail, setNewEmail] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [newRole, setNewRole] = useState<Role>("member");
+  const [newSyndicateId, setNewSyndicateId] = useState<string | null>(null);
+  const [residenceQuery, setResidenceQuery] = useState("");
+  const { syndicates } = useData();
+  // The API lets a super admin change an account only in supervision of that account's
+  // condominium (403 SUPERVISION_REQUIRED otherwise): every change named nothing, so all failed.
+  const isSuper = user?.role === "super_admin";
+  const scopeOf = (sid: string | null | undefined) => (isSuper && sid ? `?supervision=true&syndicateId=${encodeURIComponent(sid)}` : "");
 
   const mapApiUser = useCallback((u: any): User => ({
     id: u.id,
@@ -168,11 +189,40 @@ export default function UtilisateursScreen() {
     phone: u.phone || "",
     role: u.role as Role,
     status: u.status as Status,
-    syndicate: u.syndicateName || "Global",
-    joinDate: u.createdAt ? new Date(u.createdAt).toLocaleDateString(lang === "ar" ? "ar-MA" : `${lang}-MA`) : "",
+    // The API sends `syndicate` (and "Plateforme Globale" when the account has none).
+    syndicate: u.syndicateId ? (u.syndicate || u.syndicateName || "") : STRINGS.noSyndicate[lang],
+    syndicateId: u.syndicateId ?? null,
+    joinDate: formatDay(lang, u.joinDate || u.createdAt),
+    // No last-login date is recorded on the platform: nothing is shown rather than « Jamais ».
     lastLogin: "",
     avatar: u.name.split(" ").filter(Boolean).map((n: string) => n[0]).join("").toUpperCase().slice(0, 2),
   }), [lang]);
+
+  // The API pages its answer (50 per page, 1 000+ accounts on the platform): search, filter
+  // and counters are asked of the server, and the list grows as it is scrolled.
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => { const id = setTimeout(() => setDebouncedSearch(search.trim()), 350); return () => clearTimeout(id); }, [search]);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [counts, setCounts] = useState({ all: 0, super_admin: 0, syndicate_admin: 0, member: 0, tenant: 0, suspended: 0, pending: 0, active: 0 });
+
+  const listPath = useCallback((p: number) => {
+    const params = [`page=${p}`, `limit=50`];
+    if (debouncedSearch) params.push(`search=${encodeURIComponent(debouncedSearch)}`);
+    if (tab === "suspended" || tab === "pending") params.push(`status=${tab}`);
+    else if (tab !== "all") params.push(`role=${tab}`);
+    return `/users?${params.join("&")}`;
+  }, [debouncedSearch, tab]);
+
+  const fetchCounts = useCallback(async () => {
+    const total = (q: string) => apiRequest<{ total: number }>(`/users?limit=1${q}`).then((r) => Number(r.total) || 0).catch(() => 0);
+    const [all, super_admin, syndicate_admin, member, tenant, suspended, pending, active] = await Promise.all([
+      total(""), total("&role=super_admin"), total("&role=syndicate_admin"), total("&role=member"), total("&role=tenant"),
+      total("&status=suspended"), total("&status=pending"), total("&status=active"),
+    ]);
+    setCounts({ all, super_admin, syndicate_admin, member, tenant, suspended, pending, active });
+  }, []);
 
   const fetchUsers = useCallback(async (silent = false) => {
     if (!silent) {
@@ -180,8 +230,10 @@ export default function UtilisateursScreen() {
       setLoadError(false);
     }
     try {
-      const data = await apiRequest<{ data: any[]; total: number }>("/users");
+      const data = await apiRequest<{ data: any[]; total: number; pages: number }>(listPath(1));
       setUsers((data.data || []).map(mapApiUser));
+      setPage(1);
+      setPages(Number(data.pages) || 1);
       setLoadError(false);
     } catch {
       if (!silent) setLoadError(true);
@@ -190,9 +242,30 @@ export default function UtilisateursScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [lang, mapApiUser, showToast]);
+  }, [lang, mapApiUser, showToast, listPath]);
 
-  useEffect(() => { fetchUsers(); }, [fetchUsers]);
+  const fetchMore = useCallback(async () => {
+    if (loadingMore || page >= pages) return;
+    setLoadingMore(true);
+    try {
+      const data = await apiRequest<{ data: any[]; pages: number }>(listPath(page + 1));
+      setUsers((prev) => {
+        const seen = new Set(prev.map((u) => u.id));
+        return [...prev, ...(data.data || []).map(mapApiUser).filter((u) => !seen.has(u.id))];
+      });
+      setPage((p) => p + 1);
+      setPages(Number(data.pages) || 1);
+    } catch {
+      showToast({ type: "error", title: STRINGS.loadTitle[lang], message: STRINGS.loadDescription[lang] });
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, page, pages, listPath, mapApiUser, showToast, lang]);
+
+  // First load shows the full-screen loader; a new search or tab only refreshes the list.
+  const [firstLoad, setFirstLoad] = useState(true);
+  useEffect(() => { fetchUsers(!firstLoad); setFirstLoad(false); }, [fetchUsers]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { fetchCounts(); }, [fetchCounts]);
 
   if (!allowed) return null;
   if (loading) {
@@ -215,42 +288,26 @@ export default function UtilisateursScreen() {
     );
   }
 
-  const filtered = (() => {
-    let list = users;
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      list = list.filter((u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.syndicate.toLowerCase().includes(q));
-    }
-    if (tab === "suspended") list = list.filter((u) => u.status === "suspended");
-    else if (tab === "pending") list = list.filter((u) => u.status === "pending");
-    else if (tab !== "all") list = list.filter((u) => u.role === tab);
-    return list;
-  })();
+  // The server already applied the search and the tab; this only drops a row whose status
+  // or role was just changed here and no longer matches the tab.
+  const filtered = users.filter((u) =>
+    tab === "all" ? true : tab === "suspended" || tab === "pending" ? u.status === tab : u.role === tab,
+  );
 
-  const counts = {
-    all: users.length,
-    super_admin: users.filter((u) => u.role === "super_admin").length,
-    syndicate_admin: users.filter((u) => u.role === "syndicate_admin").length,
-    member: users.filter((u) => u.role === "member").length,
-    tenant: users.filter((u) => u.role === "tenant").length,
-    suspended: users.filter((u) => u.status === "suspended").length,
-    pending: users.filter((u) => u.status === "pending").length,
-    active: users.filter((u) => u.status === "active").length,
-  };
-
-  const handleStatusChange = async (uid: string, status: Status) => {
+  const handleStatusChange = async (uid: string, status: Status, sid: string | null) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setUsers((prev) => prev.map((u) => u.id === uid ? { ...u, status } : u));
     if (selected?.id === uid) setSelected((prev) => prev ? { ...prev, status } : null);
     try {
-      await apiRequest(`/users/${uid}/status`, "PUT", { status });
-    } catch (e) {
-      showToast({ type: "error", title: STRINGS.updateError[lang], message: STRINGS.updateError[lang] });
+      await apiRequest(`/users/${uid}/status${scopeOf(sid)}`, "PUT", { status });
+      fetchCounts();
+    } catch (e: any) {
+      showToast({ type: "error", title: STRINGS.updateError[lang], message: e?.message || STRINGS.updateError[lang] });
       fetchUsers(true);
     }
   };
 
-  const handleDelete = (uid: string, name: string) => {
+  const handleDelete = (uid: string, name: string, sid: string | null) => {
     Alert.alert(STRINGS.deleteUserTitle[lang], STRINGS.deleteUserConfirm[lang].replace("{name}", name), [
       { text: STRINGS.cancel[lang], style: "cancel" },
       {
@@ -261,9 +318,10 @@ export default function UtilisateursScreen() {
           setUsers((prev) => prev.filter((u) => u.id !== uid));
           setSelected(null);
           try {
-            await apiRequest(`/users/${uid}`, "DELETE");
-          } catch (e) {
-            showToast({ type: "error", title: STRINGS.deleteError[lang], message: STRINGS.deleteError[lang] });
+            await apiRequest(`/users/${uid}${scopeOf(sid)}`, "DELETE");
+            fetchCounts();
+          } catch (e: any) {
+            showToast({ type: "error", title: STRINGS.deleteError[lang], message: e?.message || STRINGS.deleteError[lang] });
             fetchUsers(true);
           }
         },
@@ -284,20 +342,28 @@ export default function UtilisateursScreen() {
       showToast({ type: "warning", title: STRINGS.requiredFields[lang], message: STRINGS.invalidPhone[lang] });
       return;
     }
+    // A super admin attaches every account but another super admin to a condominium.
+    const needsResidence = isSuper && newRole !== "super_admin";
+    if (needsResidence && !newSyndicateId) {
+      showToast({ type: "warning", title: STRINGS.requiredFields[lang], message: STRINGS.residenceRequired[lang] });
+      return;
+    }
     try {
-      const result = await apiRequest<{ data: any }>("/users", "POST", {
+      const result = await apiRequest<{ data: any }>(`/users${needsResidence ? scopeOf(newSyndicateId) : ""}`, "POST", {
         name: newName.trim(),
         email: newEmail.trim(),
         phone: newPhone.trim() || undefined,
         role: newRole,
+        ...(needsResidence ? { syndicateId: newSyndicateId } : {}),
       });
       if (result?.data) setUsers((prev) => [mapApiUser(result.data), ...prev]);
+      fetchCounts();
       setShowAdd(false);
-      setNewName(""); setNewEmail(""); setNewPhone(""); setNewRole("member");
+      setNewName(""); setNewEmail(""); setNewPhone(""); setNewRole("member"); setNewSyndicateId(null); setResidenceQuery("");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast({ type: "success", title: STRINGS.userCreated[lang], message: STRINGS.userAddedPending[lang].replace("{name}", newName.trim()) });
     } catch (e: any) {
-      showToast({ type: "error", title: STRINGS.userCreated[lang], message: STRINGS.createError[lang] });
+      showToast({ type: "error", title: STRINGS.createError[lang], message: e?.message || STRINGS.createError[lang] });
     }
   };
 
@@ -395,8 +461,11 @@ export default function UtilisateursScreen() {
         data={filtered}
         keyExtractor={(u) => u.id}
         contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: insets.bottom + 40 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchUsers(true); }} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchUsers(true); fetchCounts(); }} tintColor={colors.primary} />}
         showsVerticalScrollIndicator={false}
+        onEndReached={fetchMore}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={loadingMore ? <ActivityIndicator style={{ marginVertical: 16 }} color={colors.primary} /> : undefined}
         ListEmptyComponent={
           <View style={styles.empty}>
             <Feather name="users" size={40} color={colors.mutedForeground} />
@@ -429,7 +498,7 @@ export default function UtilisateursScreen() {
                     <Feather name={roleCfg.icon} size={10} color={roleCfg.color} />
                     <Text style={[styles.roleText, { color: roleCfg.color }]}>{STRINGS[roleCfg.labelKey][lang]}</Text>
                   </View>
-                   <Text style={[styles.lastLogin, { color: colors.mutedForeground }]}>{u.lastLogin ? (STRINGS[u.lastLogin as keyof typeof STRINGS] ? STRINGS[u.lastLogin as keyof typeof STRINGS][lang] : u.lastLogin) : STRINGS.never[lang]}</Text>
+                  {u.joinDate ? <Text style={[styles.lastLogin, { color: colors.mutedForeground }]}>{u.joinDate}</Text> : null}
                 </View>
                 <Text style={[styles.syndicate, { color: colors.mutedForeground }]} numberOfLines={1}>{u.syndicate}</Text>
               </View>
@@ -440,7 +509,7 @@ export default function UtilisateursScreen() {
       />
 
       {/* Detail modal */}
-      <Modal visible={!!selected} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setSelected(null)} visible={!!selected} animationType="slide" presentationStyle="pageSheet">
         {selected && (() => {
           const u = selected;
           const roleCfg = ROLE_CONFIG[u.role];
@@ -470,7 +539,6 @@ export default function UtilisateursScreen() {
                     { icon: "phone" as const, label: STRINGS.phone[lang], value: u.phone || STRINGS.notProvided[lang] },
                     { icon: "briefcase" as const, label: STRINGS.syndicate[lang], value: u.syndicate },
                     { icon: "calendar" as const, label: STRINGS.memberSince[lang], value: u.joinDate },
-                    { icon: "clock" as const, label: STRINGS.lastLogin[lang], value: STRINGS[u.lastLogin as keyof typeof STRINGS] ? STRINGS[u.lastLogin as keyof typeof STRINGS][lang] : u.lastLogin },
                   ].map(({ icon, label, value }, i) => (
                     <View key={label}>
                       {i > 0 && <View style={[styles.infoSep, { backgroundColor: colors.border }]} />}
@@ -487,6 +555,9 @@ export default function UtilisateursScreen() {
                   ))}
                 </View>
 
+                {isSuper && !u.syndicateId ? (
+                  <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>{STRINGS.platformAccountLocked[lang]}</Text>
+                ) : (<>
                 {/* Status */}
                 <View style={{ gap: 8 }}>
                   <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{STRINGS.accountStatus[lang]}</Text>
@@ -500,7 +571,15 @@ export default function UtilisateursScreen() {
                             backgroundColor: u.status === s ? cfg.color : colors.muted,
                             borderColor: u.status === s ? cfg.color : colors.border,
                           }]}
-                          onPress={() => handleStatusChange(u.id, s)}
+                          onPress={() => {
+                            if (u.status === s) return;
+                            // Suspending locks the person out: asked first, like a deletion.
+                            if (s !== "suspended") { handleStatusChange(u.id, s, u.syndicateId); return; }
+                            Alert.alert(STRINGS.suspendTitle[lang], STRINGS.suspendConfirm[lang].replace("{name}", u.name), [
+                              { text: STRINGS.cancel[lang], style: "cancel" },
+                              { text: STRINGS.confirmAction[lang], style: "destructive", onPress: () => handleStatusChange(u.id, s, u.syndicateId) },
+                            ]);
+                          }}
                         >
                           <Text style={[styles.statusBtnText, { color: u.status === s ? "#fff" : colors.mutedForeground }]}>{STRINGS[cfg.labelKey][lang]}</Text>
                         </TouchableOpacity>
@@ -522,18 +601,25 @@ export default function UtilisateursScreen() {
                             backgroundColor: u.role === r ? cfg.color + "15" : colors.muted,
                             borderColor: u.role === r ? cfg.color : colors.border,
                           }]}
-                          onPress={async () => {
+                          onPress={() => {
+                            if (u.role === r) return;
+                            // One tap used to change the role at once, super admin included.
+                            Alert.alert(STRINGS.roleChangeTitle[lang], STRINGS.roleChangeConfirm[lang].replace("{name}", u.name).replace("{role}", STRINGS[cfg.labelKey][lang]), [
+                              { text: STRINGS.cancel[lang], style: "cancel" },
+                              { text: STRINGS.confirmAction[lang], onPress: async () => {
                             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                             const prevRole = u.role;
                             setUsers((prev) => prev.map((usr) => usr.id === u.id ? { ...usr, role: r } : usr));
                             setSelected((prev) => prev ? { ...prev, role: r } : null);
                             try {
-                              await apiRequest(`/users/${u.id}/role`, "PUT", { role: r });
-                            } catch (e) {
+                              await apiRequest(`/users/${u.id}/role${scopeOf(u.syndicateId)}`, "PUT", { role: r });
+                            } catch (e: any) {
                               setUsers((prev) => prev.map((usr) => usr.id === u.id ? { ...usr, role: prevRole } : usr));
                               setSelected((prev) => prev ? { ...prev, role: prevRole } : null);
-                               showToast({ type: "error", title: STRINGS.role[lang], message: STRINGS.updateError[lang] });
+                               showToast({ type: "error", title: STRINGS.role[lang], message: e?.message || STRINGS.updateError[lang] });
                             }
+                              } },
+                            ]);
                           }}
                         >
                           <Feather name={cfg.icon} size={14} color={u.role === r ? cfg.color : colors.mutedForeground} />
@@ -544,19 +630,21 @@ export default function UtilisateursScreen() {
                   </View>
                 </View>
 
+                </>)}
+
                 {/* Actions */}
                 <View style={styles.actionBtns}>
                   <TouchableOpacity
                     style={[styles.actionBtn, { backgroundColor: colors.warning + "15", borderColor: colors.warning + "40" }]}
-                    onPress={async () => { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); try { await apiRequest("/auth/forgot-password", "POST", { email: u.email }); } catch {} showToast({ type: "info", title: STRINGS.emailSent[lang], message: STRINGS.resetEmailSent[lang].replace("{email}", u.email) }); }}
+                    onPress={async () => { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); try { await apiRequest("/auth/forgot-password", "POST", { email: u.email }); showToast({ type: "info", title: STRINGS.emailSent[lang], message: STRINGS.resetEmailSent[lang].replace("{email}", u.email) }); } catch { showToast({ type: "error", title: STRINGS.resetEmailError[lang], message: STRINGS.resetEmailError[lang] }); } }}
                   >
                     <Feather name="key" size={15} color={colors.warning} />
                     <Text style={[styles.actionBtnText, { color: colors.warning }]}>{STRINGS.resetPassword[lang]}</Text>
                   </TouchableOpacity>
-                   {canManageAllRoles ? (
+                   {canManageAllRoles && !(isSuper && !u.syndicateId) ? (
                      <TouchableOpacity
                        style={[styles.actionBtn, { backgroundColor: colors.danger + "15", borderColor: colors.danger + "40" }]}
-                       onPress={() => handleDelete(u.id, u.name)}
+                       onPress={() => handleDelete(u.id, u.name, u.syndicateId)}
                      >
                        <Feather name="trash-2" size={15} color={colors.danger} />
                        <Text style={[styles.actionBtnText, { color: colors.danger }]}>{STRINGS.delete[lang]}</Text>
@@ -570,7 +658,7 @@ export default function UtilisateursScreen() {
       </Modal>
 
       {/* Add user modal */}
-      <Modal visible={showAdd} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setShowAdd(false)} visible={showAdd} animationType="slide" presentationStyle="pageSheet">
         <View style={[styles.modal, { backgroundColor: colors.background }]}>
           <View style={[styles.modalHeader, { backgroundColor: colors.primary }]}>
             <TouchableOpacity onPress={() => setShowAdd(false)}>
@@ -617,6 +705,37 @@ export default function UtilisateursScreen() {
                 })}
               </View>
             </View>
+
+            {isSuper && newRole !== "super_admin" ? (
+              <View style={{ gap: 6 }}>
+                <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>{STRINGS.residenceLabel[lang]}</Text>
+                <TextInput
+                  style={[styles.fieldInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+                  placeholder={STRINGS.residenceSearch[lang]}
+                  placeholderTextColor={colors.mutedForeground}
+                  value={residenceQuery}
+                  onChangeText={setResidenceQuery}
+                />
+                <View style={styles.roleActions}>
+                  {syndicates
+                    .filter((sy) => sy.id === newSyndicateId || !residenceQuery.trim() || sy.name.toLowerCase().includes(residenceQuery.trim().toLowerCase()))
+                    .sort((a, b) => (a.id === newSyndicateId ? -1 : b.id === newSyndicateId ? 1 : 0))
+                    .slice(0, 8)
+                    .map((sy) => (
+                      <TouchableOpacity
+                        key={sy.id}
+                        style={[styles.roleBtn, { backgroundColor: newSyndicateId === sy.id ? colors.primary + "15" : colors.muted, borderColor: newSyndicateId === sy.id ? colors.primary : colors.border }]}
+                        onPress={() => { setNewSyndicateId(sy.id); Haptics.selectionAsync(); }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: newSyndicateId === sy.id }}
+                      >
+                        <Feather name="home" size={14} color={newSyndicateId === sy.id ? colors.primary : colors.mutedForeground} />
+                        <Text style={[styles.roleBtnText, { color: newSyndicateId === sy.id ? colors.primary : colors.mutedForeground }]}>{sy.name}</Text>
+                      </TouchableOpacity>
+                    ))}
+                </View>
+              </View>
+            ) : null}
 
           </KeyboardAwareScrollViewCompat>
         </View>

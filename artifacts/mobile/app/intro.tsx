@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React from "react";
 import { Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import MizanMark from "@/components/brand/MizanMark";
@@ -171,9 +171,10 @@ function ModuleCard({ module, index }: { module: Module; index: number }) {
   const colors = useColors();
   const { lang } = useLanguage();
   const tc = toneColors(colors, module.tone);
+  const reduced = useReducedMotion();
   return (
     <Animated.View
-      entering={FadeInDown.duration(DURATION.base).delay(Math.min(index, STAGGER_MAX) * STAGGER)}
+      entering={reduced ? undefined : FadeInDown.duration(DURATION.base).delay(Math.min(index, STAGGER_MAX) * STAGGER)}
       style={[styles.module, { backgroundColor: colors.card, borderColor: colors.border }]}
     >
       <View style={styles.moduleHead}>

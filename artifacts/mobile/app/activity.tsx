@@ -358,7 +358,7 @@ export default function ActivityScreen() {
       />
 
       {/* Detail modal */}
-      <Modal visible={!!selectedLog} transparent animationType="slide">
+      <Modal onRequestClose={() => setSelectedLog(null)} visible={!!selectedLog} transparent animationType="slide">
         {selectedLog && (() => {
           const log = selectedLog;
           const catCfg = CAT_CONFIG[log.category];

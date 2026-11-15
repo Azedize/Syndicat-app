@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { CONTACT } from "@/constants/contact";
 import React from "react";
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import AuthHero, { AUTH_HERO_OVERLAP } from "@/components/brand/AuthHero";
@@ -32,8 +32,9 @@ interface ChoiceProps {
 function Choice({ icon, label, sublabel, onPress, primary, index }: ChoiceProps) {
   const colors = useColors();
   const { isRTL } = useLanguage();
+  const reduced = useReducedMotion();
   return (
-    <Animated.View entering={FadeInDown.duration(DURATION.base).delay(index * STAGGER)}>
+    <Animated.View entering={reduced ? undefined : FadeInDown.duration(DURATION.base).delay(index * STAGGER)}>
       <Pressable
         onPress={() => {
           if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});

@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
 
 import MizanMark from "@/components/brand/MizanMark";
 import { Button, IconButton, ZelligePattern } from "@/components/ui";
@@ -32,6 +32,8 @@ import { ThemeToggleButton } from "@/components/theme/ThemeSwitcher";
 import { takeSignOutReason } from "@/lib/signOutReason";
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
+  // With "remove animations" on, the delayed entering animation left the form invisible.
+  const reduced = useReducedMotion();
   const { login } = useAuth();
   const { t, isRTL, lang } = useLanguage();
   const { isDark, toggle } = useTheme();
@@ -134,7 +136,7 @@ export default function LoginScreen() {
           </View>
         </LinearGradient>
 
-        <Animated.View entering={FadeInDown.duration(DURATION.slow).delay(120)} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Animated.View entering={reduced ? undefined : FadeInDown.duration(DURATION.slow).delay(120)} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.cardHead}>
             <Text style={[styles.welcomeTitle, { color: fgColor }, lang === "ar" && { fontFamily: displayFace(lang), lineHeight: 40 }]} accessibilityRole="header">{t("authWelcomeBack")}</Text>
             <Text style={[styles.welcomeSub, { color: mutedColor }]}>{t("authSecureWorkspace")}</Text>

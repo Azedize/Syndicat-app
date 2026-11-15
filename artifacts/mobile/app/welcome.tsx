@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React from "react";
 import { Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import MizanMark from "@/components/brand/MizanMark";
@@ -45,6 +45,7 @@ const NUIT = MIZAN.colors.navyDeep;
  */
 export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
   const { isDark, toggle } = useTheme();
   const { t, isRTL, lang } = useLanguage();
   const ar = lang === "ar";
@@ -95,7 +96,7 @@ export default function WelcomeScreen() {
               <MizanMark size={112} animated />
             </View>
 
-            <Animated.View entering={FadeInDown.duration(DURATION.slow).delay(420)} style={styles.copy}>
+            <Animated.View entering={reduced ? undefined : FadeInDown.duration(DURATION.slow).delay(420)} style={styles.copy}>
               <Text style={[styles.eyebrow, lang === "ar" && { letterSpacing: 0 }]}>{t("authEnterprisePlatform")}</Text>
               <Text style={[styles.headline, ar && { fontFamily: displayFace(lang), lineHeight: 50 }]} accessibilityRole="header">
                 {t("welcomeHeadline").trimEnd()}{" "}
@@ -104,7 +105,7 @@ export default function WelcomeScreen() {
               <Text style={styles.subtitle}>{t("welcomeSubtitle")}</Text>
             </Animated.View>
 
-            <Animated.View entering={FadeInDown.duration(DURATION.slow).delay(520)} style={styles.ctaCol}>
+            <Animated.View entering={reduced ? undefined : FadeInDown.duration(DURATION.slow).delay(520)} style={styles.ctaCol}>
               <Pressable
                 testID="welcome-discover"
                 onPress={tap(() => router.push("/intro"), true)}
@@ -124,7 +125,7 @@ export default function WelcomeScreen() {
               </Pressable>
             </Animated.View>
 
-            <Animated.View entering={FadeIn.duration(DURATION.slow).delay(200)} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            <Animated.View entering={reduced ? undefined : FadeIn.duration(DURATION.slow).delay(200)} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
               <ResidenceScene buildings={ILLUSTRATION} width={pageW - hPad * 2} height={170} accessibilityLabel="" animate={false} />
             </Animated.View>
           </View>
@@ -153,7 +154,7 @@ export default function WelcomeScreen() {
 
           <View style={[styles.services, { backgroundColor: colors.card, borderColor: colors.border }]}>
             {SERVICES.map((s, i) => (
-              <Animated.View key={s.titleKey} entering={FadeInDown.duration(DURATION.base).delay(i * STAGGER)} style={[styles.serviceRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
+              <Animated.View key={s.titleKey} entering={reduced ? undefined : FadeInDown.duration(DURATION.base).delay(i * STAGGER)} style={[styles.serviceRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
                 <View style={[styles.serviceIcon, { backgroundColor: colors.primarySoft }]}>
                   <Feather name={s.icon} size={18} color={colors.primary} />
                 </View>

@@ -516,7 +516,7 @@ function PVScreenInner() {
       />
 
       {/* PV Detail Modal */}
-      <Modal
+      <Modal onRequestClose={() => setSelectedPV(null)}
         visible={!!selectedPV}
         animationType="slide"
         presentationStyle="pageSheet"
@@ -806,7 +806,7 @@ function PVScreenInner() {
       </Modal>
 
       {/* Create PV Modal */}
-      <Modal
+      <Modal onRequestClose={() => setShowCreate(false)}
         visible={showCreate}
         animationType="slide"
         presentationStyle="pageSheet"

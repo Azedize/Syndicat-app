@@ -311,7 +311,7 @@ function CityPicker({
         </View>
       ) : null}
 
-      <Modal visible={open} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setOpen(false)} visible={open} animationType="slide" presentationStyle="pageSheet">
         <View style={[styles.pickerModal, { backgroundColor: colors.background }]}>
           <View style={[styles.pickerModalHeader, { borderBottomColor: colors.border }]}>
             <Text style={[styles.pickerModalTitle, { color: colors.foreground }]}>
@@ -423,7 +423,7 @@ function SimplePicker({
         </View>
       ) : null}
 
-      <Modal visible={open} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setOpen(false)} visible={open} animationType="slide" presentationStyle="pageSheet">
         <View style={[styles.pickerModal, { backgroundColor: colors.background }]}>
           <View style={[styles.pickerModalHeader, { borderBottomColor: colors.border }]}>
             <Text style={[styles.pickerModalTitle, { color: colors.foreground }]}>{title}</Text>
@@ -710,7 +710,10 @@ function SyndicateSetupScreenInner() {
       setTimeout(() => setSmsSendStatus("idle"), 3000);
     } catch (err: any) {
       setSmsSendStatus("error");
-      setSmsSendMsg(t("smsSendError"));
+      // The server says why (sending switched off, number refused, resend too soon…); the
+      // generic text blamed the number every time. No code left: no validity countdown.
+      setSmsSendMsg(err?.message || t("smsSendError"));
+      setSmsTimeLeft(0);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setSmsSending(false);
@@ -1698,7 +1701,7 @@ function SyndicateSetupScreenInner() {
             )}
 
             {/* Timer */}
-            {smsTimeLeft > 0 ? (
+            {smsSendStatus === "error" ? null : smsTimeLeft > 0 ? (
               <View style={styles.smsTimerRow}>
                 <Feather name="clock" size={12} color={smsTimeLeft <= 60 ? "#C8323C" : colors.mutedForeground} />
                 <Text style={[styles.smsTimerText, { color: smsTimeLeft <= 60 ? "#C8323C" : colors.mutedForeground }]}>

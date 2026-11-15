@@ -403,7 +403,7 @@ export default function ChatScreen() {
       />
 
       {/* ─── Direct conversation modal ───────────────────────────────────── */}
-      <Modal visible={showNew} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setShowNew(false)} visible={showNew} animationType="slide" presentationStyle="pageSheet">
         <View style={[styles.modal, { backgroundColor: colors.background }]}>
           <View style={[styles.modalHeader, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
             <Text style={[styles.modalTitle, { color: colors.foreground }]}>{t("newConversation")}</Text>
@@ -485,7 +485,7 @@ export default function ChatScreen() {
       </Modal>
 
       {/* ─── Group creation modal ────────────────────────────────────────── */}
-      <Modal visible={showGroupNew} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setShowGroupNew(false)} visible={showGroupNew} animationType="slide" presentationStyle="pageSheet">
         <View style={[styles.modal, { backgroundColor: colors.background }]}>
           <View style={[styles.modalHeader, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
             <Text style={[styles.modalTitle, { color: colors.foreground }]}>{t("newConversation")}</Text>

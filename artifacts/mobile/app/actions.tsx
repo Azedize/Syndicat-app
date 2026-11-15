@@ -358,7 +358,7 @@ export default function ActionsScreen() {
       )}
 
       {/* Detail modal */}
-      <Modal visible={!!selectedAction} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setSelectedAction(null)} visible={!!selectedAction} animationType="slide" presentationStyle="pageSheet">
         {selectedAction && (() => {
           const a = selectedAction;
           const type = typeOf(a.type);

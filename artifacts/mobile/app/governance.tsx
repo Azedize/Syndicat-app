@@ -517,7 +517,7 @@ function GovernanceScreenInner() {
       )}
 
       {/* Bureau member detail modal */}
-      <Modal visible={!!selectedMember} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setSelectedMember(null)} visible={!!selectedMember} animationType="slide" presentationStyle="pageSheet">
         {selectedMember ? (
           <View style={[styles.modal, { backgroundColor: colors.background }]}>
             <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
@@ -593,7 +593,7 @@ function GovernanceScreenInner() {
       </Modal>
 
       {/* Commission detail modal */}
-      <Modal visible={!!selectedCommission} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setSelectedCommission(null)} visible={!!selectedCommission} animationType="slide" presentationStyle="pageSheet">
         {selectedCommission ? (
           <View style={[styles.modal, { backgroundColor: colors.background }]}>
             <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
@@ -659,7 +659,7 @@ function GovernanceScreenInner() {
 
       {/* Add bureau member modal */}
       {/* Mandat detail modal */}
-      <Modal visible={!!selectedMandat} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setSelectedMandat(null)} visible={!!selectedMandat} animationType="slide" presentationStyle="pageSheet">
         {selectedMandat ? (
           <View style={[styles.modal, { backgroundColor: colors.background }]}>
             <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
@@ -748,7 +748,7 @@ function GovernanceScreenInner() {
       </Modal>
 
       {/* Delegation detail modal */}
-      <Modal visible={!!selectedDelegation} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setSelectedDelegation(null)} visible={!!selectedDelegation} animationType="slide" presentationStyle="pageSheet">
         {selectedDelegation ? (
           <View style={[styles.modal, { backgroundColor: colors.background }]}>
             <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
@@ -817,7 +817,7 @@ function GovernanceScreenInner() {
         ) : null}
       </Modal>
 
-      <Modal visible={showAddMember} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setShowAddMember(false)} visible={showAddMember} animationType="slide" presentationStyle="pageSheet">
         <View style={[styles.modal, { backgroundColor: colors.background }]}>
           <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
             <Text style={[styles.modalTitle, { color: colors.foreground }]}>{t("governanceAddToBoard")}</Text>

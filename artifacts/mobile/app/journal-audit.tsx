@@ -1,8 +1,9 @@
 import { Feather } from "@/components/ui/Feather";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
   Platform,
   RefreshControl,
@@ -15,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import RoleGuard from "@/components/RoleGuard";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { useData } from "@/context/DataContext";
 import { useLanguage, type LangCode } from "@/context/LanguageContext";
 import { useBreakpoints } from "@/hooks/useBreakpoints";
 import { useColors } from "@/hooks/useColors";
@@ -86,21 +88,100 @@ const ACTION_LABELS: Record<string, Record<LangCode, string>> = {
   validate_product: { fr: "Produit validé", en: "Product approved", ar: "تم اعتماد المنتج", es: "Producto validado" },
   resolve_ticket: { fr: "Ticket résolu", en: "Ticket resolved", ar: "تم حل التذكرة", es: "Ticket resuelto" },
   login: { fr: "Connexion", en: "Login", ar: "تسجيل الدخول", es: "Inicio de sesión" },
+  update_status: { fr: "Statut du compte modifié", en: "Account status changed", ar: "تم تغيير حالة الحساب", es: "Estado de la cuenta modificado" },
+  update_role: { fr: "Rôle modifié", en: "Role changed", ar: "تم تغيير الدور", es: "Rol modificado" },
+  "acte.create": { fr: "Acte créé", en: "Act created", ar: "تم إنشاء عقد", es: "Acta creada" },
+  "acte.update": { fr: "Acte modifié", en: "Act updated", ar: "تم تعديل العقد", es: "Acta modificada" },
+  "acte.delete": { fr: "Acte supprimé", en: "Act deleted", ar: "تم حذف العقد", es: "Acta eliminada" },
+  allocation_key_created: { fr: "Clé de répartition créée", en: "Allocation key created", ar: "تم إنشاء مفتاح التوزيع", es: "Clave de reparto creada" },
+  allocation_key_version_created: { fr: "Clé de répartition révisée", en: "Allocation key revised", ar: "تمت مراجعة مفتاح التوزيع", es: "Clave de reparto revisada" },
+  confirm_attendance: { fr: "Présence confirmée", en: "Attendance confirmed", ar: "تم تأكيد الحضور", es: "Asistencia confirmada" },
+  document_generated: { fr: "Document généré", en: "Document generated", ar: "تم إنشاء وثيقة", es: "Documento generado" },
+  email_changed: { fr: "E-mail modifié", en: "E-mail changed", ar: "تم تغيير البريد", es: "Correo modificado" },
+  resign_mandate: { fr: "Démission d'un mandat", en: "Mandate resignation", ar: "استقالة من مهمة", es: "Dimisión de un mandato" },
+  mandate_resignation: { fr: "Démission d'un mandat", en: "Mandate resignation", ar: "استقالة من مهمة", es: "Dimisión de un mandato" },
+  bank_statement_imported: { fr: "Relevé bancaire importé", en: "Bank statement imported", ar: "تم استيراد كشف بنكي", es: "Extracto bancario importado" },
+  expense_rejected: { fr: "Dépense refusée", en: "Expense rejected", ar: "تم رفض مصروف", es: "Gasto rechazado" },
+  lot_created: { fr: "Lot créé", en: "Lot created", ar: "تم إنشاء وحدة", es: "Lote creado" },
+  lot_tenancy_started: { fr: "Locataire installé", en: "Tenant moved in", ar: "تم تسجيل مكترٍ", es: "Inquilino instalado" },
+  schedule_new_ballot: { fr: "Nouveau tour programmé", en: "New round scheduled", ar: "تمت برمجة دورة جديدة", es: "Nueva vuelta programada" },
+  transition_reopen_round: { fr: "Tour rouvert", en: "Round reopened", ar: "تمت إعادة فتح الدورة", es: "Vuelta reabierta" },
+  org_structure_created: { fr: "Organigramme créé", en: "Organisation chart created", ar: "تم إنشاء الهيكل التنظيمي", es: "Organigrama creado" },
+  org_structure_activated: { fr: "Organigramme activé", en: "Organisation chart activated", ar: "تم تفعيل الهيكل التنظيمي", es: "Organigrama activado" },
+  org_member_assigned: { fr: "Membre affecté", en: "Member assigned", ar: "تم تعيين عضو", es: "Miembro asignado" },
+  org_member_replaced: { fr: "Membre remplacé", en: "Member replaced", ar: "تم تعويض عضو", es: "Miembro sustituido" },
+  org_task_created: { fr: "Tâche créée", en: "Task created", ar: "تم إنشاء مهمة", es: "Tarea creada" },
+  org_task_updated: { fr: "Tâche modifiée", en: "Task updated", ar: "تم تعديل مهمة", es: "Tarea modificada" },
+  approve: { fr: "Approbation", en: "Approval", ar: "موافقة", es: "Aprobación" },
+  validate: { fr: "Validation", en: "Validation", ar: "مصادقة", es: "Validación" },
+  pay: { fr: "Paiement", en: "Payment", ar: "أداء", es: "Pago" },
+  view: { fr: "Consultation", en: "Viewed", ar: "اطلاع", es: "Consulta" },
 };
 
-const ENTITY_FILTERS: Array<{ key: string; labelKey: string; matches: string[] }> = [
-  { key: "all", labelKey: "auditEntityAll", matches: [] },
-  { key: "election", labelKey: "auditEntityElection", matches: ["élection", "election"] },
-  { key: "member", labelKey: "auditEntityMember", matches: ["membre", "member"] },
-  { key: "payment", labelKey: "auditEntityPayment", matches: ["paiement", "payment", "cotisation", "contribution"] },
-  { key: "meeting", labelKey: "auditEntityMeeting", matches: ["réunion", "reunion", "meeting"] },
-  { key: "document", labelKey: "auditEntityDocument", matches: ["document"] },
-  { key: "work", labelKey: "auditEntityWork", matches: ["travaux", "work"] },
+const ENTITY_LABELS: Record<string, Record<LangCode, string>> = {
+  user: { fr: "compte", en: "account", ar: "حساب", es: "cuenta" },
+  member: { fr: "membre", en: "member", ar: "عضو", es: "miembro" },
+  meeting: { fr: "réunion", en: "meeting", ar: "اجتماع", es: "reunión" },
+  document: { fr: "document", en: "document", ar: "وثيقة", es: "documento" },
+  expense: { fr: "dépense", en: "expense", ar: "مصروف", es: "gasto" },
+  appel_de_fonds: { fr: "appel de fonds", en: "call for funds", ar: "طلب مساهمة", es: "derrama" },
+  appels_de_fonds: { fr: "appel de fonds", en: "call for funds", ar: "طلب مساهمة", es: "derrama" },
+  claim: { fr: "réclamation", en: "complaint", ar: "شكاية", es: "reclamación" },
+  election: { fr: "élection", en: "election", ar: "انتخابات", es: "elección" },
+  allocation_key: { fr: "clé de répartition", en: "allocation key", ar: "مفتاح التوزيع", es: "clave de reparto" },
+  budget: { fr: "budget", en: "budget", ar: "ميزانية", es: "presupuesto" },
+  building: { fr: "immeuble", en: "building", ar: "عمارة", es: "edificio" },
+  lot: { fr: "lot", en: "lot", ar: "وحدة", es: "lote" },
+  syndicate: { fr: "copropriété", en: "condominium", ar: "إقامة", es: "comunidad" },
+  acte_administratif: { fr: "acte administratif", en: "administrative act", ar: "عقد إداري", es: "acta administrativa" },
+  announcement: { fr: "annonce", en: "announcement", ar: "إعلان", es: "anuncio" },
+  email: { fr: "e-mail", en: "e-mail", ar: "بريد", es: "correo" },
+  travaux: { fr: "travaux", en: "works", ar: "أشغال", es: "obras" },
+  conseil_syndical: { fr: "conseil syndical", en: "board", ar: "المجلس النقابي", es: "consejo" },
+  mandate_resignation: { fr: "démission", en: "resignation", ar: "استقالة", es: "dimisión" },
+  treasury_account: { fr: "compte de trésorerie", en: "treasury account", ar: "حساب الخزينة", es: "cuenta de tesorería" },
+  bank_statement_line: { fr: "relevé bancaire", en: "bank statement", ar: "كشف بنكي", es: "extracto bancario" },
+  delivery_note: { fr: "bon de livraison", en: "delivery note", ar: "وصل التسليم", es: "albarán" },
+  product_moderation: { fr: "modération", en: "moderation", ar: "إشراف", es: "moderación" },
+  products: { fr: "produit", en: "product", ar: "منتج", es: "producto" },
+  expense_justification: { fr: "justificatif", en: "receipt", ar: "مبرر", es: "justificante" },
+  expense_justification_vote: { fr: "vote sur justificatif", en: "receipt vote", ar: "تصويت على مبرر", es: "voto sobre justificante" },
+};
+
+// Values written as is in the details of a role or status change.
+const VALUE_LABELS: Record<string, Record<LangCode, string>> = {
+  super_admin: { fr: "Super admin", en: "Super admin", ar: "مشرف عام", es: "Superadministrador" },
+  syndicate_admin: { fr: "Syndic", en: "Property manager", ar: "السانديك", es: "Administrador" },
+  member: { fr: "Copropriétaire", en: "Co-owner", ar: "مالك مشترك", es: "Copropietario" },
+  tenant: { fr: "Locataire", en: "Tenant", ar: "مكترٍ", es: "Inquilino" },
+  active: { fr: "Actif", en: "Active", ar: "نشط", es: "Activo" },
+  inactive: { fr: "Inactif", en: "Inactive", ar: "غير نشط", es: "Inactivo" },
+  suspended: { fr: "Suspendu", en: "Suspended", ar: "موقوف", es: "Suspendido" },
+  pending: { fr: "En attente", en: "Pending", ar: "قيد الانتظار", es: "Pendiente" },
+};
+
+const humanize = (code: string) => {
+  const t = code.replace(/[._]/g, " ").trim().toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const entityLabel = (entity: string, lang: LangCode) => ENTITY_LABELS[entity]?.[lang] ?? entity.replace(/_/g, " ");
+
+// Entity types as the API writes them in the log.
+const ENTITY_FILTERS: Array<{ key: string; labelKey: string; entities: string[] }> = [
+  { key: "all", labelKey: "auditEntityAll", entities: [] },
+  { key: "election", labelKey: "auditEntityElection", entities: ["election", "conseil_syndical"] },
+  { key: "member", labelKey: "auditEntityMember", entities: ["member", "user", "mandate_resignation"] },
+  { key: "payment", labelKey: "auditEntityPayment", entities: ["appel_de_fonds", "appels_de_fonds", "expense", "expense_justification", "expense_justification_vote", "treasury_account", "bank_statement_line", "budget"] },
+  { key: "meeting", labelKey: "auditEntityMeeting", entities: ["meeting"] },
+  { key: "document", labelKey: "auditEntityDocument", entities: ["document", "acte_administratif"] },
+  { key: "work", labelKey: "auditEntityWork", entities: ["travaux", "claim"] },
 ];
 
 const AUDIT_TEXT: Record<string, Record<LangCode, string>> = {
   entries: { fr: "entrée(s)", en: "entry", ar: "سجل", es: "entrada(s)" },
   entriesPlural: { fr: "entrée(s)", en: "entries", ar: "سجلات", es: "entradas" },
+  entryOne: { fr: "1 entrée", en: "1 entry", ar: "سجل واحد", es: "1 entrada" },
+  entryMany: { fr: "{n} entrées", en: "{n} entries", ar: "{n} سجل", es: "{n} entradas" },
   loadingTitle: { fr: "Chargement du journal d’audit", en: "Loading audit log", ar: "جارٍ تحميل سجل التدقيق", es: "Cargando registro de auditoría" },
   loadingDescription: { fr: "Nous préparons l’historique des actions autorisées.", en: "We are preparing the history of authorized actions.", ar: "نحن نجهز سجل الإجراءات المصرح بها.", es: "Estamos preparando el historial de acciones autorizadas." },
   loadingError: { fr: "Impossible de charger le journal d’audit", en: "Unable to load the audit log", ar: "تعذر تحميل سجل التدقيق", es: "No se puede cargar el registro de auditoría" },
@@ -118,7 +199,7 @@ function formatDate(iso: string, lang: LangCode) {
 }
 
 function actionLabel(action: string, lang: LangCode) {
-  return ACTION_LABELS[action.toLowerCase()]?.[lang] ?? action.replace(/_/g, " ").toLowerCase();
+  return ACTION_LABELS[action.toLowerCase()]?.[lang] ?? humanize(action);
 }
 
 export default function JournalAuditScreen() {
@@ -143,27 +224,58 @@ function JournalAuditScreenInner() {
   const [entityFilter, setEntityFilter] = useState("all");
   const [loadError, setLoadError] = useState(false);
 
+  // 5 000+ entries on the platform, 50 per page: the list grows as it is scrolled, and a
+  // filter asks the server rather than sorting the page already loaded.
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const { syndicates } = useData();
+  const syndicateName = useMemo(() => new Map(syndicates.map((sy) => [sy.id, sy.name])), [syndicates]);
+  const pathFor = useCallback((p: number) => {
+    const f = ENTITY_FILTERS.find((x) => x.key === entityFilter);
+    return `/audit?page=${p}&limit=50${f && f.entities.length ? `&entity=${encodeURIComponent(f.entities.join(","))}` : ""}`;
+  }, [entityFilter]);
+
   const fetchLogs = useCallback(async () => {
     try {
       setLoadError(false);
-      const data = await apiRequest<{ data: AuditLog[] }>("/audit");
+      const data = await apiRequest<{ data: AuditLog[]; total: number; pages: number }>(pathFor(1));
       setLogs(data.data ?? []);
+      setTotal(Number(data.total) || 0);
+      setPage(1);
+      setPages(Number(data.pages) || 1);
     } catch {
       setLoadError(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [pathFor]);
+
+  const fetchMore = useCallback(async () => {
+    if (loadingMore || page >= pages) return;
+    setLoadingMore(true);
+    try {
+      const data = await apiRequest<{ data: AuditLog[]; pages: number }>(pathFor(page + 1));
+      setLogs((prev) => {
+        const seen = new Set(prev.map((l) => l.id));
+        return [...prev, ...(data.data ?? []).filter((l) => !seen.has(l.id))];
+      });
+      setPage((x) => x + 1);
+      setPages(Number(data.pages) || 1);
+    } catch {
+      // The rows already shown stay; scrolling again retries.
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, page, pages, pathFor]);
 
   useEffect(() => { fetchLogs(); }, [fetchLogs]);
 
   const onRefresh = () => { setRefreshing(true); fetchLogs(); };
 
-  const selectedFilter = ENTITY_FILTERS.find((filter) => filter.key === entityFilter) ?? ENTITY_FILTERS[0];
-  const filtered = entityFilter === "all"
-    ? logs
-    : logs.filter((l) => selectedFilter.matches.some((match) => l.entity.toLowerCase().includes(match)));
+  const filtered = logs;
 
   const isSuperAdmin = user?.role === "super_admin";
   const isSyndicateAdmin = user?.role === "syndicate_admin";
@@ -194,7 +306,7 @@ function JournalAuditScreenInner() {
         <View style={{ flex: 1 }}>
            <Text style={styles.headerTitle}>{t("journalAudit")}</Text>
            <Text style={styles.headerSub}>
-             {filtered.length} {filtered.length === 1 ? AUDIT_TEXT.entries[lang] : AUDIT_TEXT.entriesPlural[lang]} — {isSuperAdmin ? t("platformGlobal") : t("yourSyndicate")}
+             {total === 1 ? AUDIT_TEXT.entryOne[lang] : AUDIT_TEXT.entryMany[lang].replace("{n}", total.toLocaleString(lang === "ar" ? "ar-MA" : lang))} — {isSuperAdmin ? t("platformGlobal") : t("yourSyndicate")}
            </Text>
         </View>
         <TouchableOpacity
@@ -218,7 +330,7 @@ function JournalAuditScreenInner() {
             return (
               <TouchableOpacity
                 style={[styles.filterChip, { backgroundColor: active ? colors.primary : colors.background, borderColor: active ? colors.primary : colors.border }]}
-                 onPress={() => { setEntityFilter(item.key); Haptics.selectionAsync(); }}
+                 onPress={() => { if (item.key !== entityFilter) { setLoading(true); setEntityFilter(item.key); } Haptics.selectionAsync(); }}
               >
                  <Text style={[styles.filterLabel, { color: active ? "#fff" : colors.mutedForeground }]}>{t(item.labelKey)}</Text>
               </TouchableOpacity>
@@ -251,6 +363,9 @@ function JournalAuditScreenInner() {
           contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: insets.bottom + 40 }}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} tintColor={colors.primary} />}
+          onEndReached={fetchMore}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={loadingMore ? <ActivityIndicator style={{ marginVertical: 16 }} color={colors.primary} /> : undefined}
           renderItem={({ item: log }) => {
             const cfg = getActionConfig(log.action);
             return (
@@ -262,15 +377,18 @@ function JournalAuditScreenInner() {
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                      <Text style={[styles.actionLabel, { color: colors.foreground }]}>{actionLabel(log.action, lang)}</Text>
                     <View style={[styles.entityBadge, { backgroundColor: cfg.color + "15" }]}>
-                      <Text style={[styles.entityText, { color: cfg.color }]}>{log.entity.replace(/_/g, " ")}</Text>
+                      <Text style={[styles.entityText, { color: cfg.color }]}>{entityLabel(log.entity, lang)}</Text>
                     </View>
                   </View>
                   <Text style={[styles.userName, { color: colors.mutedForeground }]}>
                     <Feather name="user" size={10} color={colors.mutedForeground} /> {log.userName}
-                     {log.syndicateId ? ` • ${AUDIT_TEXT.syndicate[lang]} ${log.syndicateId.slice(0, 8)}` : ""}
+                     {log.syndicateId ? ` • ${syndicateName.get(log.syndicateId) ?? `${AUDIT_TEXT.syndicate[lang]} ${log.syndicateId.slice(0, 8)}`}` : ""}
                   </Text>
                   {log.details ? (
-                    <Text style={[styles.details, { color: colors.mutedForeground }]} numberOfLines={2}>{log.details.replace(/\b(\d{4}-\d{2}-\d{2})(?:T[\d:.]+Z?)?\b/g, (_m, d: string) => formatDay(lang, d))}</Text>
+                    <Text style={[styles.details, { color: colors.mutedForeground }]} numberOfLines={2}>{(["update_role", "update_status"].includes(log.action.toLowerCase()) && VALUE_LABELS[log.details.trim()]
+                      ? VALUE_LABELS[log.details.trim()][lang]
+                      : log.details.replace(/\b(super_admin|syndicate_admin|member|tenant|active|inactive|suspended|pending)\)/g, (_m, r: string) => `${VALUE_LABELS[r][lang]})`)
+                    ).replace(/\b(\d{4}-\d{2}-\d{2})(?:T[\d:.]+Z?)?\b/g, (_m, d: string) => formatDay(lang, d))}</Text>
                   ) : null}
                 </View>
                  <Text style={[styles.timestamp, { color: colors.mutedForeground }]}>{formatDate(log.createdAt, lang)}</Text>

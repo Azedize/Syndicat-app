@@ -405,7 +405,7 @@ export default function AlertsScreen() {
       />
 
       {/* ── Detail modal ── */}
-      <Modal visible={!!selected} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setSelected(null)} visible={!!selected} animationType="slide" presentationStyle="pageSheet">
         {selected ? (() => {
           const meta = TYPE_META[selected.type];
           return (

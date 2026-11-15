@@ -495,7 +495,7 @@ export default function WorkflowScreen() {
       )}
 
       {/* Detail modal */}
-      <Modal visible={!!selected} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setSelected(null)} visible={!!selected} animationType="slide" presentationStyle="pageSheet">
         {selected && (() => {
           const w = selected;
           const statusCfg = STATUS_CONFIG[w.status];
@@ -610,7 +610,7 @@ export default function WorkflowScreen() {
       </Modal>
 
       {/* Approve comment modal */}
-      <Modal visible={showApprove} transparent animationType="fade">
+      <Modal onRequestClose={() => setShowApprove(false)} visible={showApprove} transparent animationType="fade">
         <View style={styles.overlay}>
            <View style={[styles.commentModal, { backgroundColor: colors.card }]}>
              <Text style={[styles.commentTitle, { color: colors.foreground, textAlign: "auto" }]}>
@@ -644,7 +644,7 @@ export default function WorkflowScreen() {
       </Modal>
 
       {/* Create modal */}
-      <Modal visible={showCreate} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setShowCreate(false)} visible={showCreate} animationType="slide" presentationStyle="pageSheet">
         <View style={[styles.modal, { backgroundColor: colors.background }]}>
            <View style={[styles.modalHeader, { flexDirection: rowDirection, paddingTop: insets.top + 16, backgroundColor: colors.primary }]}>
             <TouchableOpacity onPress={() => setShowCreate(false)}>

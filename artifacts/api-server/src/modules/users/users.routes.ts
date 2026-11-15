@@ -72,6 +72,7 @@ router.get(
           or(
             ilike(usersTable.name, `%${search}%`),
             ilike(usersTable.email, `%${search}%`),
+            ilike(syndicatesTable.name, `%${search}%`),
           ),
         );
       }
@@ -100,7 +101,11 @@ router.get(
           .orderBy(desc(usersTable.createdAt))
           .limit(pagination.limit)
           .offset(pagination.offset),
-        db.select({ value: count() }).from(usersTable).where(where),
+        db
+          .select({ value: count() })
+          .from(usersTable)
+          .leftJoin(syndicatesTable, eq(usersTable.syndicateId, syndicatesTable.id))
+          .where(where),
       ]);
 
       const mapped = rows.map((u) => ({
@@ -360,7 +365,7 @@ router.put(
         .update(usersTable)
         .set({ status: result.data.status })
         .where(ownershipCondition)
-        .returning({ id: usersTable.id });
+        .returning({ id: usersTable.id, email: usersTable.email });
       if (!updated) {
         res.status(404).json({ error: "Utilisateur introuvable" });
         return;
@@ -370,7 +375,8 @@ router.put(
         action: "UPDATE_STATUS",
         entity: "user",
         entityId: String(req.params.id),
-        details: result.data.status,
+        // Names the account: the log otherwise only said « suspended », not whose.
+        details: `${updated.email} (${result.data.status})`,
       });
 
       res.json({ success: true });
@@ -396,7 +402,7 @@ router.put(
       const supervisedSyndicateId = requireSupervisedUserScope(req, res);
       if (!supervisedSyndicateId) return;
       const [target] = await db
-        .select({ id: usersTable.id })
+        .select({ id: usersTable.id, email: usersTable.email })
         .from(usersTable)
         .where(
           and(
@@ -422,7 +428,7 @@ router.put(
         action: "UPDATE_ROLE",
         entity: "user",
         entityId: String(req.params.id),
-        details: result.data.role,
+        details: `${target.email} (${result.data.role})`,
         platformAction: true,
       });
 

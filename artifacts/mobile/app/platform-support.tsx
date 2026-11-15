@@ -658,7 +658,7 @@ function PlatformSupportScreen() {
       {/* ═══════════════════════════════════════════════════════════════════════
           TICKET DETAIL MODAL
       ═══════════════════════════════════════════════════════════════════════ */}
-      <Modal visible={!!selected} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setSelected(null)} visible={!!selected} animationType="slide" presentationStyle="pageSheet">
         {selected ? (
           <KeyboardAvoidingView
             style={[styles.modal, { backgroundColor: colors.background }]}
@@ -835,7 +835,7 @@ function PlatformSupportScreen() {
       {/* ═══════════════════════════════════════════════════════════════════════
           NEW TICKET MODAL (syndicate_admin only)
       ═══════════════════════════════════════════════════════════════════════ */}
-      <Modal visible={showNew} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setShowNew(false)} visible={showNew} animationType="slide" presentationStyle="pageSheet">
         <KeyboardAvoidingView
           style={[styles.modal, { backgroundColor: colors.background }]}
           behavior="padding"

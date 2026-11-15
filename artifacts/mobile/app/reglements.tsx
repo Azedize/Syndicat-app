@@ -899,7 +899,7 @@ export default function ReglementsScreen() {
       )}
 
       {/* Detail modal */}
-      <Modal visible={!!selected} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setSelected(null)} visible={!!selected} animationType="slide" presentationStyle="pageSheet">
         {selected && (() => {
           const d = selected;
           const typeCfg = TYPE_CONFIG[d.type];
@@ -999,7 +999,7 @@ export default function ReglementsScreen() {
       </Modal>
 
       {/* Create modal */}
-      <Modal visible={showCreate} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setShowCreate(false)} visible={showCreate} animationType="slide" presentationStyle="pageSheet">
         <View style={[styles.modal, { backgroundColor: colors.background }]}>
           <View style={[styles.modalHeader, { backgroundColor: colors.primary }]}>
             <TouchableOpacity onPress={() => setShowCreate(false)}>

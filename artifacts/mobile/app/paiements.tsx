@@ -474,7 +474,7 @@ function RegisterView() {
       )}
 
       {/* Detail modal */}
-      <Modal visible={!!selected} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setSelected(null)} visible={!!selected} animationType="slide" presentationStyle="pageSheet">
         {selected && (() => {
           const tx = selected;
           const mTone = toneColors(colors, STATUS_TONES[tx.status as TxStatus] ?? "warning");

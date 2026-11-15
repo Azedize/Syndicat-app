@@ -409,7 +409,7 @@ export default function AgendaScreen() {
       />
 
       {/* Detail modal */}
-      <Modal visible={!!selected} animationType="slide" presentationStyle="pageSheet">
+      <Modal onRequestClose={() => setSelected(null)} visible={!!selected} animationType="slide" presentationStyle="pageSheet">
         {selected && (() => {
           const ev = selected;
           const typeCfg = TYPE_CONFIG[ev.type];

@@ -625,7 +625,7 @@ export default function MeetingsScreen() {
       ) : null}
 
       {/* Meeting detail modal */}
-      <Modal
+      <Modal onRequestClose={() => setSelected(null)}
         visible={!!selected}
         animationType="slide"
         presentationStyle="pageSheet"
@@ -997,7 +997,7 @@ export default function MeetingsScreen() {
       </Modal>
 
       {/* Create meeting modal */}
-      <Modal
+      <Modal onRequestClose={() => setShowCreate(false)}
         visible={showCreate}
         animationType="slide"
         presentationStyle="pageSheet"

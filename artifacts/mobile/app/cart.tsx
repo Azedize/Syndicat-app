@@ -256,7 +256,7 @@ export default function CartScreen() {
         </>
       )}
 
-      <Modal visible={showCheckout} transparent animationType="slide">
+      <Modal onRequestClose={() => setShowCheckout(false)} visible={showCheckout} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={[styles.checkoutModal, { backgroundColor: colors.card }]}>
             {checkoutDone ? (

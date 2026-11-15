@@ -136,3 +136,32 @@ Données de test ajoutées : propriétaires et locataire « Salma Locataire QA �
 **Balayage membre du conseil (français, 93 écrans) :** aucun défaut ; seul signalement, le filtre « Refusés » de « Travaux privatifs » (faux positif).
 
 **Tests :** `emulator-pass3` 49/49 ; `server-errors-i18n` 14/14.
+
+### 5.d 15 novembre : super admin (émulateur Android, Expo Go)
+
+**Balayage super admin (français, 93 écrans) :** 7 écrans signalés. « Modération des annonces » et « Travaux privatifs » : filtre « Refusé(e)s » (faux positifs). Élections, Publications, Réclamations, Travaux privatifs et Équipe syndic affichent une erreur de chargement (refus voulu sans supervision) en accusant la connexion ; la transparence donne déjà le vrai motif. Ces écrans ne figurent pas dans le menu du super admin : non corrigé, à reprendre si on veut un message propre partout.
+
+| Écran | Scénario | Résultat | Problème | Correction | Retest |
+|---|---|---|---|---|---|
+| Connexion, accueil, bienvenue, découverte, démarrage | Android avec « supprimer les animations » | TESTED_FAIL — CRITIQUE | Formulaire de connexion et blocs de l'accueil invisibles (animation d'entrée bloquée), écran vide | Animations d'entrée ignorées quand le système demande moins de mouvement | PASS (animations coupées puis rétablies) |
+| Toutes les fenêtres (38) | Touche Retour d'Android | TESTED_FAIL | Retour sans effet : il fallait trouver la croix | Fermeture par Retour sur les 38 fenêtres | PASS (fiche utilisateur) ; les autres par contrôle automatique |
+| Utilisateurs | Compteurs, recherche | TESTED_FAIL | « 50 au total » pour 1 083 comptes ; recherche limitée aux 50 premiers ; « Global » au lieu de la copropriété ; « Jamais connecté » inventé (aucune date de connexion n'est enregistrée) | Compteurs, recherche (nom, e-mail, copropriété) et filtres demandés au serveur ; liste chargée au défilement ; copropriété et date d'inscription affichées | PASS (1 083 / 940 / 86 / 20 ; « Riad » → 83 comptes) |
+| Utilisateurs | Suspendre, changer le rôle, supprimer | TESTED_FAIL — CRITIQUE | Toutes ces actions échouaient (l'API exige la supervision de la copropriété du compte) ; l'écran affichait le changement puis revenait en arrière | Supervision de la copropriété du compte envoyée ; message du serveur affiché | PASS : suspendu puis réactivé, membre → locataire → membre (base de test) |
+| Utilisateurs | Rôle « Super Admin », suspension | TESTED_FAIL | Un seul appui donnait les droits de super admin ou suspendait | Confirmation demandée | PASS (annulation : rôle inchangé en base) |
+| Utilisateurs | Créer un compte | TESTED_FAIL | Impossible pour un rôle autre que super admin (copropriété exigée, aucun choix) ; message « ajouté en attente de validation » alors que le compte est actif | Choix de la copropriété avec recherche ; message exact | PASS : compte créé dans « Riad Salam Anfa 26 » |
+| Utilisateurs | Réinitialiser le mot de passe | TESTED_FAIL (lecture du code) | « E-mail envoyé » affiché même en cas d'échec | Message d'erreur en cas d'échec | Non retesté à l'écran (envois coupés sur l'API de test) |
+| Utilisateurs | Compte de la plateforme (super admin) | TESTED_PASS | L'API refuse de le modifier sans copropriété | Boutons remplacés par une explication | PASS |
+| Journal d'audit | Lecture | TESTED_FAIL | « 50 entrées » pour 5 408 ; filtres limités aux 50 chargées ; codes bruts (`acte.create`, `update role`, `building`, `member`) ; « Syndicat 42f91e08 » ; compte visé jamais nommé | Total réel, chargement au défilement, filtres côté serveur ; actions, entités, rôles et statuts traduits ; nom de la copropriété ; l'API écrit l'e-mail du compte visé | PASS (« 1 308 entrées » pour Membre ; « karim.qa…@qa.mizan.test (Actif) ») |
+| Statistiques | Mois / Trimestre / Année | TESTED_FAIL | Les boutons coupaient la même série de 6 mois (4, 3 ou 6 barres) ; « 6 derniers mois » sous 4 barres ; mois en français dans toutes les langues ; « 3,702 » à l'anglaise ; 0 ticket ouvert au lieu de 47 | 6 mois, 4 trimestres, 12 mois réellement calculés (paramètre `months` de l'API) ; légende exacte ; mois dans la langue du lecteur ; nombres localisés ; tickets de l'API | PASS (T4 26 = oct. + nov. = 3 063 k) |
+| Support plateforme | Lecture | TESTED_PASS | 0 ticket remonté à la plateforme (les 47 tickets ouverts sont traités par les syndics) | — | — |
+| Créer une copropriété | Étape 1 vide | TESTED_PASS | Nom et sigle signalés obligatoires | — | — |
+| Créer une copropriété | Vérification du téléphone (étape 2) | TESTED_FAIL | Échec d'envoi toujours attribué au numéro ; compte à rebours « code valide 9:55 » alors qu'aucun code n'est parti | Motif du serveur affiché ; plus de compte à rebours ni de « code expiré » après un échec | PASS (« Envoi désactivé… environnement de test ») |
+| Créer une copropriété | Étapes 3 et 4, création | BLOCKED | La vérification SMS est obligatoire et les envois sont coupés en test : impossible d'aller plus loin | — | À décider : mode de test ou validation par un autre moyen pour le super admin |
+
+**Observations non corrigées :**
+- L'accueil du super admin compte 3 305 membres (somme par copropriété), les statistiques 3 702 (table des membres) : deux définitions différentes affichées sous le même nom.
+- Le changement de rôle vers « Super Admin » garde le rattachement du compte à sa copropriété, alors que la création refuse un super admin rattaché : règle à décider.
+
+**Données de test ajoutées :** compte « Nadia Creation QA » (nadia.creation.qa@qa.mizan.test, Riad Salam Anfa 26) ; « Karim Test QA » suspendu puis réactivé, passé locataire puis remis membre (entrées au journal d'audit).
+
+**Tests :** `emulator-pass3` 67/67. Régression complète sur `syndycat_test` : 57 suites sur 58 sans échec ; `election-audit` 33/34, échec déjà présent avant ce passage (aucune élection de remplacement créée automatiquement après une démission).

@@ -502,7 +502,7 @@ export default function ReviewsScreen() {
         }}
       />
 
-      <Modal visible={showAdd} transparent animationType="slide">
+      <Modal onRequestClose={() => setShowAdd(false)} visible={showAdd} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={[styles.addModal, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>

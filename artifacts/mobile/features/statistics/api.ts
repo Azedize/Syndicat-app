@@ -12,9 +12,10 @@ export interface PlatformStats {
   totalExpenses: number;
   openTickets: number;
   charts: {
-    revenue: { label: string; value: number }[];
-    members: { label: string; value: number }[];
-    expenses: { label: string; value: number }[];
+    // key: "YYYY-MM" (label is the French month abbreviation written by the API)
+    revenue: { label: string; key?: string; value: number }[];
+    members: { label: string; key?: string; value: number }[];
+    expenses: { label: string; key?: string; value: number }[];
   };
 }
 
@@ -58,7 +59,7 @@ export interface EnrichedSyndicate {
 }
 
 export const statistics = {
-  platform: () => request<{ data: PlatformStats }>("/statistics/platform"),
+  platform: (months = 6) => request<{ data: PlatformStats }>(`/statistics/platform?months=${months}`),
   hr: () => request<{ data: HRStats }>("/statistics/hr"),
   financeSummary: () =>
     request<{ data: FinanceSummary }>("/statistics/finance/summary"),

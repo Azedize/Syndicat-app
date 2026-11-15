@@ -19,7 +19,7 @@
  * - Adding a member without a profession stored the French text « Non spécifié ».
  * The building created here is removed at the end.
  */
-import { readFileSync } from "node:fs";
+import fs, { readFileSync } from "node:fs";
 import path from "node:path";
 import { pool } from "@workspace/db";
 import { writableSubscriptionSql } from "./test-domain.js";
@@ -167,6 +167,54 @@ async function main() {
   check("acts: filter rows no longer stretch down the screen", (actes.match(/style=\{\{ flexGrow: 0, flexShrink: 0 \}\}/g) ?? []).length === 2);
   check("acts: the error toast gives the server's reason", actes.includes('message: e?.message || t("actsCreateError")'));
   check(`translation key pvPresenceOne exists in 4 languages`, /\n  pvPresenceOne: \{ fr: "[^"]+", en: "[^"]+", ar: "[^"]+", es: "[^"]+" \}/.test(tr));
+
+  // 2026-11-15, super admin pass: with Android "remove animations" on, delayed entering
+  // animations left the login form and the home screen blank.
+  for (const f of ["app/(tabs)/index.tsx", "app/login.tsx", "app/welcome.tsx", "app/intro.tsx", "app/get-started.tsx"]) {
+    const src = read(`artifacts/mobile/${f}`);
+    const all = src.match(/entering=\{[^}]*\}/g) ?? [];
+    check(`${f}: entering animations are skipped when motion is reduced`, all.length > 0 && all.every((e) => e.startsWith("entering={reduced ? undefined :")) && src.includes("const reduced = useReducedMotion();"));
+  }
+  const usersScreen = read("artifacts/mobile/app/utilisateurs.tsx");
+  check("users: list, search and counters come from the server (1 000+ accounts, 50 per page)", usersScreen.includes("onEndReached={fetchMore}") && usersScreen.includes("search=${encodeURIComponent(debouncedSearch)}") && usersScreen.includes('total("&status=suspended")'));
+  check("users: super admin changes are sent in supervision of the account's condominium", usersScreen.includes("?supervision=true&syndicateId=${encodeURIComponent(sid)}") && usersScreen.includes("`/users/${uid}/status${scopeOf(sid)}`") && usersScreen.includes("`/users/${u.id}/role${scopeOf(u.syndicateId)}`") && usersScreen.includes("`/users/${uid}${scopeOf(sid)}`"));
+  check("users: role change and suspension are confirmed first", usersScreen.includes("STRINGS.roleChangeConfirm[lang]") && usersScreen.includes("STRINGS.suspendConfirm[lang]"));
+  check("users: no invented « Jamais » last login, no false « e-mail envoyé »", !usersScreen.includes("STRINGS.never[lang]") && !usersScreen.includes("} catch {} showToast"));
+  check("users: a super admin picks the condominium of a new account", usersScreen.includes("STRINGS.residenceRequired[lang]") && usersScreen.includes("...(needsResidence ? { syndicateId: newSyndicateId } : {})"));
+  {
+    // Android's back button does nothing on a Modal without onRequestClose.
+    const missing: string[] = [];
+    const walk = (dir: string) => {
+      for (const f of fs.readdirSync(path.join(ROOT, dir))) {
+        const rel = `${dir}/${f}`;
+        if (fs.statSync(path.join(ROOT, rel)).isDirectory()) walk(rel);
+        else if (f.endsWith(".tsx")) for (const m of read(rel).matchAll(/<(Modal|AppModal)\b([\s\S]*?)>/g)) if (!/onRequestClose/.test(m[2]) && !rel.endsWith("AppModal.tsx")) missing.push(rel);
+      }
+    };
+    walk("artifacts/mobile/app");
+    check("every modal closes with Android's back button", missing.length === 0, missing.join(", "));
+  }
+  const auditScreen = read("artifacts/mobile/app/journal-audit.tsx");
+  check("audit: filters ask the server, list grows on scroll, header gives the real total", auditScreen.includes("&entity=${encodeURIComponent(f.entities.join(\",\"))}") && auditScreen.includes("onEndReached={fetchMore}") && auditScreen.includes("AUDIT_TEXT.entryMany[lang]"));
+  check("audit: actions, entities and condominium names are labelled", auditScreen.includes('update_role: { fr: "Rôle modifié"') && auditScreen.includes("entityLabel(log.entity, lang)") && auditScreen.includes("syndicateName.get(log.syndicateId)"));
+  const auditApi = read("artifacts/api-server/src/modules/audit/audit.routes.ts");
+  check("audit API: entity filter", auditApi.includes("inArray(auditLogsTable.entity, entities)"));
+  {
+    const [sa] = await pool.unsafe(`SELECT email FROM users WHERE role = 'super_admin' AND status = 'active' AND email LIKE '%.seedgen.mizan.test' ORDER BY email LIMIT 1`);
+    const tok = await tokenOf(sa.email);
+    const all = await call(tok, "GET", "/audit?limit=1");
+    const meet = await call(tok, "GET", "/audit?limit=5&entity=meeting");
+    check("audit API: ?entity=meeting returns only meetings, fewer than the whole log", meet.status === 200 && meet.body.total < all.body.total && (meet.body.data ?? []).every((l: any) => l.entity === "meeting"), `${meet.body.total}/${all.body.total}`);
+  }
+  check("users API: role and status changes name the account in the log", (read("artifacts/api-server/src/modules/users/users.routes.ts").match(/details: `\$\{(updated|target)\.email\} \(\$\{result\.data\.(status|role)\}\)`/g) ?? []).length === 2);
+  const usersApi = read("artifacts/api-server/src/modules/users/users.routes.ts");
+  check("users API: search also matches the condominium name", usersApi.includes("ilike(syndicatesTable.name, `%${search}%`)"));
+  {
+    const [sa] = await pool.unsafe(`SELECT email FROM users WHERE role = 'super_admin' AND status = 'active' AND email LIKE '%.seedgen.mizan.test' ORDER BY email LIMIT 1`);
+    const saTok = await tokenOf(sa.email);
+    const r = await call(saTok, "GET", "/users?limit=1&search=Riad");
+    check("users API: search « Riad » finds accounts by condominium", r.status === 200 && r.body.total > 0 && /Riad/.test(r.body.data?.[0]?.syndicate ?? ""), `${r.status} ${r.body.total}`);
+  }
 
   const failed = checks.filter((c) => !c).length;
   console.log(`\n${checks.length - failed}/${checks.length} checks passed`);

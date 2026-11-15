@@ -2332,3 +2332,13 @@ Détail : `reports/mizan-final-production-readiness.md`.
 - Actes administratifs : unicité du numéro par copropriété, contrôle du type, du statut et des dates (API) ; filtres compacts ; message d'erreur du serveur affiché ; statut et suppression réservés au syndic à l'écran.
 - `emulator-pass3` étendu à 49 contrôles.
 - **À décider :** droit de vote des membres du bureau et du conseil ; publication des annonces par la secrétaire ; archivage des actes par la secrétaire.
+
+## 2026-11-15 (suite) — Super admin sur émulateur
+
+- Animations d'entrée ignorées quand Android demande moins de mouvement (connexion et accueil restaient vides).
+- Touche Retour d'Android : fermeture des 38 fenêtres qui l'ignoraient.
+- Utilisateurs : compteurs, recherche et filtres côté serveur, chargement au défilement ; suspension, rôle et suppression envoyés en supervision de la copropriété du compte (échouaient tous) ; confirmations ; choix de la copropriété à la création ; plus de « Jamais » ni de faux « e-mail envoyé ». API : recherche aussi sur le nom de la copropriété.
+- Journal d'audit : total réel, défilement, filtre par entité côté API, libellés traduits, nom de la copropriété ; l'API nomme le compte visé par un changement de rôle ou de statut.
+- Statistiques : périodes réellement calculées (paramètre `months`), mois localisés, nombres localisés, tickets ouverts de l'API.
+- Création de copropriété : motif réel d'un échec d'envoi SMS, plus de compte à rebours après un échec. **Bloqué en test** au-delà de l'étape 2 (vérification SMS obligatoire, envois coupés).
+- `emulator-pass3` étendu à 67 contrôles ; régression 57/58 (échec `election-audit` antérieur).

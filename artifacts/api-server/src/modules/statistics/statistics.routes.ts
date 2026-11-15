@@ -129,7 +129,9 @@ router.get(
   requireRole("super_admin"),
   async (req, res) => {
     try {
-      const months = lastNMonths(6);
+      // 6 months by default; the screen asks 12 for its quarter and year views.
+      const requested = Number.parseInt(String(req.query.months ?? ""), 10);
+      const months = lastNMonths(Number.isInteger(requested) && requested >= 1 && requested <= 24 ? requested : 6);
 
       const [
         syndicatesRows,
@@ -168,17 +170,17 @@ router.get(
         .from(membersTable)
         .where(gte(membersTable.createdAt, months[0].from));
 
-      const revenueChart = months.map((m) => ({ label: m.label, value: flowsIn(inMonth(m), "MAD").income }));
+      const revenueChart = months.map((m) => ({ label: m.label, key: m.key, value: flowsIn(inMonth(m), "MAD").income }));
 
       const membersChart = months.map((m) => {
         const val = allMembers.filter(
           (mem) =>
             mem.createdAt && mem.createdAt >= m.from && mem.createdAt <= m.to,
         ).length;
-        return { label: m.label, value: val };
+        return { label: m.label, key: m.key, value: val };
       });
 
-      const expensesChart = months.map((m) => ({ label: m.label, value: flowsIn(inMonth(m), "MAD").expenses }));
+      const expensesChart = months.map((m) => ({ label: m.label, key: m.key, value: flowsIn(inMonth(m), "MAD").expenses }));
 
       res.json({
         data: {

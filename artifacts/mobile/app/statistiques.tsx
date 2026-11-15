@@ -153,6 +153,9 @@ const STRINGS = {
     ar: "لا توجد بيانات",
     es: "Sin datos",
   },
+  period6Months: { fr: "6 derniers mois", en: "Last 6 months", ar: "آخر 6 أشهر", es: "Últimos 6 meses" },
+  period4Quarters: { fr: "4 derniers trimestres", en: "Last 4 quarters", ar: "آخر 4 أرباع", es: "Últimos 4 trimestres" },
+  period12Months: { fr: "12 derniers mois", en: "Last 12 months", ar: "آخر 12 شهراً", es: "Últimos 12 meses" },
   lastMonths: {
     fr: "Derniers mois",
     en: "Last months",
@@ -614,13 +617,32 @@ const kpiStyles = StyleSheet.create({
   sub: { fontSize: 10, fontFamily: "Inter_400Regular" },
 });
 
+// The buttons used to cut the same 6-month series (4, 3 or 6 bars) under « month »,
+// « quarter » and « year ». Now: 6 months, 4 quarters, 12 months, named in the reader's language.
 function sliceForPeriod(
-  data: { label: string; value: number }[],
+  data: { label: string; key?: string; value: number }[],
   period: "month" | "quarter" | "year",
+  lang: string,
 ) {
-  if (period === "month") return data.slice(-4);
-  if (period === "quarter") return data.slice(-3);
-  return data;
+  const monthName = (key: string | undefined, fallback: string) => {
+    if (!key) return fallback;
+    const d = new Date(`${key}-15T12:00:00Z`);
+    try { return d.toLocaleDateString(lang === "ar" ? "ar-MA" : lang, { month: "short", timeZone: "UTC" }); } catch { return fallback; }
+  };
+  if (period === "quarter") {
+    const quarters: { label: string; value: number }[] = [];
+    const index = new Map<string, number>();
+    for (const p of data) {
+      if (!p.key) continue;
+      const [y, m] = p.key.split("-").map(Number);
+      const q = `${lang === "fr" ? "T" : lang === "es" ? "T" : lang === "ar" ? "ر" : "Q"}${Math.ceil(m / 3)} ${String(y).slice(2)}`;
+      if (!index.has(q)) { index.set(q, quarters.length); quarters.push({ label: q, value: 0 }); }
+      quarters[index.get(q)!].value += p.value;
+    }
+    return quarters.slice(-4);
+  }
+  const months = period === "month" ? data.slice(-6) : data.slice(-12);
+  return months.map((p) => ({ label: monthName(p.key, p.label), value: p.value }));
 }
 
 export default function StatistiquesScreen() {
@@ -657,7 +679,7 @@ export default function StatistiquesScreen() {
       setLoadingStats(true);
       setPlatformStatsError(false);
       statistics
-        .platform()
+        .platform(period === "month" ? 6 : 12)
         .then((res) => {
           setPlatformStats(res.data);
           setPlatformStatsError(false);
@@ -669,7 +691,9 @@ export default function StatistiquesScreen() {
 
   useEffect(() => {
     loadPlatformStats();
-  }, [role]);
+  }, [role, period]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const periodSubtitle = (period === "month" ? STRINGS.period6Months : period === "quarter" ? STRINGS.period4Quarters : STRINGS.period12Months)[lang];
 
   const activeMembers = members.filter((m) => m.status === "active").length;
   const totalRevenue = transactions
@@ -690,7 +714,8 @@ export default function StatistiquesScreen() {
     .reduce((s, sub) => s + (Number(sub.amount) || 0), 0);
   const totalOrders = orders.length;
   const deliveredOrders = orders.filter((o) => o.status === "delivered").length;
-  const openTickets = supportTickets.filter((t) => t.status === "open").length;
+  // The platform figure comes from the API (all support tickets); the local list only holds this account's.
+  const openTickets = platformStats?.openTickets ?? supportTickets.filter((t) => t.status === "open").length;
 
   const cotisationPaidRate =
     cotisations.length > 0
@@ -819,7 +844,7 @@ MIZAN` });
               <View style={styles.kpiGrid}>
                 <KpiCard
                   label={STRINGS.totalMembers[lang]}
-                  value={platformMembers.toLocaleString()}
+                  value={platformMembers.toLocaleString(locale)}
                   icon="users"
                   color={colors.primary}
                 />
@@ -921,17 +946,13 @@ MIZAN` });
                     >
                       {revenueChartData.length === 0
                         ? STRINGS.noData[lang]
-                        : period === "month"
-                          ? STRINGS.lastMonths[lang]
-                          : period === "quarter"
-                            ? STRINGS.byQuarter[lang]
-                            : STRINGS.annual[lang]}
+                        : periodSubtitle}
                     </Text>
                   )}
                 </View>
                 {revenueChartData.length > 0 ? (
                   <BarChart
-                    data={sliceForPeriod(revenueChartData, period)}
+                    data={sliceForPeriod(revenueChartData, period, lang)}
                     color={colors.primary}
                   />
                 ) : (
@@ -974,13 +995,13 @@ MIZAN` });
                         { color: colors.mutedForeground },
                       ]}
                     >
-                      {STRINGS.last6Months[lang]}
+                      {periodSubtitle}
                     </Text>
                   )}
                 </View>
                 {membersChartData.length > 0 ? (
                   <BarChart
-                    data={sliceForPeriod(membersChartData, period)}
+                    data={sliceForPeriod(membersChartData, period, lang)}
                     color="#13976C"
                   />
                 ) : (
@@ -1015,7 +1036,7 @@ MIZAN` });
                 />
                 <KpiCard
                   label={STRINGS.totalMembersCount[lang]}
-                  value={`${syndicates.reduce((s, sy) => s + sy.members, 0).toLocaleString()}`}
+                  value={`${syndicates.reduce((s, sy) => s + sy.members, 0).toLocaleString(locale)}`}
                   icon="users"
                   color={colors.primary}
                 />
@@ -1215,7 +1236,7 @@ MIZAN` });
                         {STRINGS.revenueArrow[lang]}
                       </Text>
                       <BarChart
-                        data={sliceForPeriod(revenueChartData, period)}
+                        data={sliceForPeriod(revenueChartData, period, lang)}
                         color="#13976C"
                       />
                     </View>
@@ -1233,7 +1254,7 @@ MIZAN` });
                         {STRINGS.expensesArrow[lang]}
                       </Text>
                       <BarChart
-                        data={sliceForPeriod(expensesChartData, period)}
+                        data={sliceForPeriod(expensesChartData, period, lang)}
                         color="#C8323C"
                       />
                     </View>

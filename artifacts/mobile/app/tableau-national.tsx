@@ -1930,6 +1930,7 @@ function TableauNationalScreenInner() {
       ) : null}
 
       <Modal
+        onRequestClose={() => setSelectedSyndicat(null)}
         visible={!!selectedSyndicat}
         animationType="slide"
         presentationStyle="pageSheet"
