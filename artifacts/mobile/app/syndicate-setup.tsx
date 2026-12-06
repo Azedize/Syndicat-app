@@ -1512,7 +1512,7 @@ function SyndicateSetupScreenInner() {
               <Feather name="arrow-left" size={22} color={colors.foreground} />
             </TouchableOpacity>
           ) : (
-            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("back")} onPress={() => router.back()} style={styles.backBtn}>
               <Feather name="x" size={22} color={colors.foreground} />
             </TouchableOpacity>
           )}

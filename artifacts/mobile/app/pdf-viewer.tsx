@@ -319,7 +319,7 @@ export default function PdfViewerScreen() {
         <Text style={[styles.errorSub, { color: colors.mutedForeground }]}>
           {copy.missingUrlDescription}
         </Text>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("back")}
           style={[styles.retryBtn, { borderColor: colors.border }]}
           onPress={() => router.back()}
         >
@@ -338,7 +338,7 @@ export default function PdfViewerScreen() {
         <StatusBar barStyle="light-content" />
         {/* Toolbar */}
         <View style={[styles.toolbar, { paddingTop: insets.top + 8 }]}>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("back")}
             onPress={() => router.back()}
             style={styles.toolBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -383,7 +383,7 @@ export default function PdfViewerScreen() {
       {/* ── Toolbar ── */}
       <View style={[styles.toolbar, { paddingTop: insets.top + 8 }]}>
         {/* Back */}
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("back")}
           onPress={() => router.back()}
           style={styles.toolBtn}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}

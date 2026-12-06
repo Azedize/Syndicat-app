@@ -148,7 +148,7 @@ function TemplateRequestContent() {
     <View style={s.root}>
       {/* ── Header ── */}
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("back")} onPress={() => router.back()} style={s.backBtn}>
           <Feather name="arrow-left" size={22} color="#E7E1D6" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>

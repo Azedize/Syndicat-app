@@ -284,7 +284,7 @@ export default function PaymentScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Back */}
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("back")} onPress={() => router.back()} style={s.backBtn}>
           <Feather name="arrow-left" size={20} color={isDark ? "#C9BEFF" : "#5A4AD6"} />
         </TouchableOpacity>
 

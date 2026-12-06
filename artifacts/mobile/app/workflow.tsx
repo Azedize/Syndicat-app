@@ -302,7 +302,7 @@ export default function WorkflowScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: topPad + 16, backgroundColor: colors.navy }]}>
         <View style={[styles.headerRow, { flexDirection: rowDirection }]}>
-          <TouchableOpacity onPress={() => router.back()}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr("back")} onPress={() => router.back()}>
             <Feather name={isRTL ? "arrow-right" : "arrow-left"} size={22} color="#fff" />
           </TouchableOpacity>
           <View style={{ flex: 1, alignItems: "flex-start" }}>

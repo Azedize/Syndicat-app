@@ -24,6 +24,7 @@ import { useBreakpoints } from "@/hooks/useBreakpoints";
 import { useColors } from "@/hooks/useColors";
 import { apiRequest } from "@/lib/api";
 import { ErrorState, LoadingState } from "@/components/DataState";
+import { TRANSLATIONS } from "@/i18n/translations";
 
 type DocType = "statuts" | "ri" | "circulaire" | "charte" | "accord";
 type DocStatus = "published" | "draft" | "revision" | "archived";
@@ -655,7 +656,7 @@ export default function ReglementsScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: topPad + 16, backgroundColor: colors.navy }]}>
         <View style={styles.headerRow}>
-          <TouchableOpacity onPress={() => router.back()}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={TRANSLATIONS.back[lang]} onPress={() => router.back()}>
             <Feather name="arrow-left" size={22} color="#fff" />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>

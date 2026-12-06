@@ -481,7 +481,7 @@ export default function ProductDetailScreen() {
             retryLabel={t("marketplaceRetry")}
             onRetry={fetchAll}
           />
-          <TouchableOpacity onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: colors.secondary }]}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("back")} onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: colors.secondary }]}>
             <Text style={[styles.backBtnText, { color: colors.foreground }]}>{t("productBack")}</Text>
           </TouchableOpacity>
         </View>
@@ -491,7 +491,7 @@ export default function ProductDetailScreen() {
       <View style={[styles.centered, { backgroundColor: colors.background }]}>
         <Feather name="alert-circle" size={40} color={colors.mutedForeground} />
         <Text style={[styles.errorText, { color: colors.mutedForeground }]}>{t("productNotFound")}</Text>
-        <TouchableOpacity onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: colors.primary }]}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("back")} onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: colors.primary }]}>
           <Text style={styles.backBtnText}>{t("productBack")}</Text>
         </TouchableOpacity>
       </View>

@@ -396,7 +396,7 @@ function TemplateStudioContent() {
     <View style={[styles.root, { backgroundColor: "#0E0C1C" }]}>
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("back")} onPress={() => router.back()} style={styles.backBtn}>
           <Feather name="arrow-left" size={22} color="#E7E1D6" />
         </TouchableOpacity>
         <View style={styles.headerCenter}>

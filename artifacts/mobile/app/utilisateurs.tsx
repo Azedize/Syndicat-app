@@ -27,6 +27,7 @@ import { useData } from "@/context/DataContext";
 import { apiRequest } from "@/lib/api";
 import { formatDay } from "@/lib/formatDay";
 import { ErrorState, LoadingState } from "@/components/DataState";
+import { TRANSLATIONS } from "@/i18n/translations";
 
 // Every role the API returns (the list crashed on president/treasurer/…).
 type Role = "super_admin" | "syndicate_admin" | "president" | "treasurer" | "secretary" | "committee_member" | "member" | "tenant";
@@ -386,7 +387,7 @@ export default function UtilisateursScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: topPad + 16, backgroundColor: colors.navy }]}>
         <View style={styles.headerTop}>
-          <TouchableOpacity onPress={() => router.back()}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={TRANSLATIONS.back[lang]} onPress={() => router.back()}>
             <Feather name="arrow-left" size={22} color="#fff" />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>

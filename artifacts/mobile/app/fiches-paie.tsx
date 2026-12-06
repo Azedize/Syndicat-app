@@ -27,6 +27,7 @@ import RoleGuard from "@/components/RoleGuard";
 import { ErrorState, LoadingState } from "@/components/DataState";
 import { localDate } from "@/lib/localDate";
 import { currencyUnit } from "@/lib/currency";
+import { TRANSLATIONS } from "@/i18n/translations";
 
 const STRINGS = {
   screenTitle: {
@@ -475,7 +476,7 @@ function FichesPaieScreenInner() {
           { paddingTop: topPad + 16, backgroundColor: colors.navy },
         ]}
       >
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={TRANSLATIONS.back[lang]} onPress={() => router.back()} style={styles.backBtn}>
           <Feather name="arrow-left" size={22} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>

@@ -27,6 +27,7 @@ import RoleGuard from "@/components/RoleGuard";
 import { apiRequest as libApiRequest } from "@/lib/api";
 import { LangCode, useLanguage } from "@/context/LanguageContext";
 import { ErrorState, LoadingState } from "@/components/DataState";
+import { TRANSLATIONS } from "@/i18n/translations";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -972,7 +973,7 @@ function TemplateEditorContent() {
     <View style={[s.root, { backgroundColor: "#0E0C1C" }]}>
       {/* Header */}
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={TRANSLATIONS.back[lang]} onPress={() => router.back()} style={s.backBtn}>
           <Feather name="arrow-left" size={20} color="#E7E1D6" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>

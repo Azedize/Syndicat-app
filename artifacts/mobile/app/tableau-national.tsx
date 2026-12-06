@@ -32,6 +32,7 @@ import FilterChips from "@/components/FilterChips";
 import RoleGuard from "@/components/RoleGuard";
 import { ErrorState, LoadingState } from "@/components/DataState";
 import { localDate } from "@/lib/localDate";
+import { TRANSLATIONS } from "@/i18n/translations";
 
 interface SyndicateStat {
   id: string;
@@ -798,7 +799,7 @@ function TableauNationalScreenInner() {
           },
         ]}
       >
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={TRANSLATIONS.back[lang]} onPress={() => router.back()} style={styles.backBtn}>
           <Feather name="arrow-left" size={22} color={colors.foreground} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>

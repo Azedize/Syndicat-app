@@ -24,6 +24,7 @@ import { useToast } from "@/context/ToastContext";
 import { apiRequest } from "@/lib/api";
 import { parseAmount } from "@/lib/parseAmount";
 import { ErrorState, LoadingState } from "@/components/DataState";
+import { TRANSLATIONS } from "@/i18n/translations";
 
 const STRINGS: Record<string, Record<LangCode, string>> = {
   screenTitle: { fr: "Transparence Financière", en: "Financial Transparency", ar: "الشفافية المالية", es: "Transparencia Financiera" },
@@ -220,7 +221,7 @@ export default function TransparencyScreen() {
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       {/* Header */}
       <View style={[styles.header, { paddingTop: topPad + 16, backgroundColor: colors.navy }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={TRANSLATIONS.back[lang]} onPress={() => router.back()} style={styles.backBtn}>
           <Feather name="arrow-left" size={22} color="#fff" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
