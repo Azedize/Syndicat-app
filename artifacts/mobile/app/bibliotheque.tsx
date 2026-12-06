@@ -88,7 +88,14 @@ const UPLOAD_AUDIENCES: DocVisibility[] = ["residents", "owners", "council", "sy
 const TEAM = ["syndicate_admin", "president", "treasurer", "secretary", "committee_member"];
 const MANAGERS = ["syndicate_admin", "president", "secretary"];
 
-const humanSize = (n: number | null) => (!n ? "" : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} Ko` : `${(n / 1024 / 1024).toFixed(1)} Mo`);
+// Sizes were always « Ko / Mo », even in Arabic or English (the list said « ك.ب »).
+const SIZE_UNITS: Record<Lang, [string, string]> = { fr: ["Ko", "Mo"], en: ["KB", "MB"], ar: ["ك.ب", "م.ب"], es: ["KB", "MB"] };
+const humanSize = (n: number | null, lang: Lang) => {
+  if (!n) return "";
+  const [kb, mb] = SIZE_UNITS[lang];
+  const nf = (v: number, d: number) => new Intl.NumberFormat(lang === "ar" ? "ar-MA" : lang, { maximumFractionDigits: d }).format(v);
+  return n < 1024 * 1024 ? `${nf(Math.max(1, Math.round(n / 1024)), 0)} ${kb}` : `${nf(n / 1024 / 1024, 1)} ${mb}`;
+};
 
 function UploadSheet({ visible, onClose, onDone, tr, lang, isTreasurer }: { visible: boolean; onClose: () => void; onDone: () => void; tr: T; lang: Lang; isTreasurer: boolean }) {
   const colors = useColors();
@@ -152,7 +159,7 @@ function UploadSheet({ visible, onClose, onDone, tr, lang, isTreasurer }: { visi
     <FormSheet visible={visible} title={tr("add")} onClose={onClose} closeLabel={tr("close")}>
       <TouchableOpacity onPress={choose} style={[styles.pick, { borderColor: colors.border, backgroundColor: colors.card }]} accessibilityRole="button">
         <Feather name={file ? "check-circle" : "paperclip"} size={16} color={file ? colors.success : colors.primary} />
-        <Text style={{ color: colors.foreground, flex: 1 }} numberOfLines={1}>{file ? `${file.name} ${humanSize(file.size)}` : tr("pick")}</Text>
+        <Text style={{ color: colors.foreground, flex: 1 }} numberOfLines={1}>{file ? `${file.name} ${humanSize(file.size, lang)}` : tr("pick")}</Text>
       </TouchableOpacity>
       <FieldLabel label={tr("docTitle")} />
       <TextInput value={f.title} onChangeText={(v) => setF((p) => ({ ...p, title: v }))} style={input} maxLength={200} />
@@ -207,7 +214,7 @@ function DocumentSheet({ doc, onClose, onChanged, tr, lang, role }: { doc: Libra
     <FormSheet visible={!!doc} title={doc.title} onClose={onClose} closeLabel={tr("close")}>
       <Text style={[styles.meta, { color: colors.mutedForeground }]}>
         {CATEGORIES[doc.category]?.[lang] ?? doc.category} · {tr(`v_${doc.visibility}` as keyof typeof S)}
-        {doc.fileName ? ` · ${doc.fileName}` : ""} {humanSize(doc.sizeBytes)}
+        {doc.fileName ? ` · ${doc.fileName}` : ""} {humanSize(doc.sizeBytes, lang)}
         {doc.version && doc.version > 1 ? ` · v${doc.version}` : ""}
       </Text>
       {doc.description ? <Text style={{ color: colors.foreground }}>{doc.description}</Text> : null}

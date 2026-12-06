@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createSecretKey, randomUUID, type KeyObject } from "node:crypto";
 
 // Tokens are only ever signed and verified with HS256 — pinning the algorithm
 // prevents algorithm-confusion attacks if the secret format ever changes.
@@ -20,6 +20,19 @@ function getJwtSecret(): string {
     );
   }
   return secret;
+}
+
+/**
+ * The HMAC key as a KeyObject, built once per secret value. With a string,
+ * jsonwebtoken rebuilt the key (createSecretKey) on every sign and verify:
+ * about 7 % of the API CPU under load (profile of 6 December 2026).
+ * Same secret, same algorithm (HS256 is still pinned at every call).
+ */
+let cachedKey: { secret: string; key: KeyObject } | null = null;
+function getJwtKey(): KeyObject {
+  const secret = getJwtSecret();
+  if (cachedKey?.secret !== secret) cachedKey = { secret, key: createSecretKey(Buffer.from(secret)) };
+  return cachedKey.key;
 }
 
 /**
@@ -86,8 +99,33 @@ function readRawToken(req: Request): TokenSource | null {
  * A session token therefore never appears in URLs (proxy logs, browser
  * history, Referer), and a leaked URL is read-only and expires in minutes.
  */
+const VERIFIED = Symbol("verifiedToken");
+type VerifiedCache = { raw: string; fromQuery: boolean; payload?: JwtPayload; error?: unknown };
+
+/**
+ * The global softAuth and the route-level requireAuth both verified the same
+ * token: two HMAC checks per request. The outcome (payload or error) is kept
+ * on the request for this exact token and channel, so the second call reuses it.
+ */
 function verifyRequestToken(req: Request, source: TokenSource): JwtPayload {
-  const payload = jwt.verify(source.raw, getJwtSecret(), {
+  const holder = req as unknown as { [VERIFIED]?: VerifiedCache };
+  const hit = holder[VERIFIED];
+  if (hit && hit.raw === source.raw && hit.fromQuery === source.fromQuery) {
+    if (hit.error !== undefined) throw hit.error;
+    return hit.payload!;
+  }
+  try {
+    const payload = verifyRequestTokenOnce(req, source);
+    holder[VERIFIED] = { raw: source.raw, fromQuery: source.fromQuery, payload };
+    return payload;
+  } catch (error) {
+    holder[VERIFIED] = { raw: source.raw, fromQuery: source.fromQuery, error };
+    throw error;
+  }
+}
+
+function verifyRequestTokenOnce(req: Request, source: TokenSource): JwtPayload {
+  const payload = jwt.verify(source.raw, getJwtKey(), {
     algorithms: [JWT_ALGORITHM],
   }) as JwtPayload & { aud?: string | string[] };
   const isTicket = payload.aud === FILE_TICKET_AUDIENCE;
@@ -116,7 +154,7 @@ export const DOCUMENT_LINK_TTL_SECONDS = 5 * 60;
 export function signDocumentLink(input: { userId: string; documentId: string; version: number; versionId?: string }): string {
   return jwt.sign(
     { sub: input.userId, doc: input.documentId, v: input.version, ...(input.versionId ? { vid: input.versionId } : {}) },
-    getJwtSecret(),
+    getJwtKey(),
     { algorithm: JWT_ALGORITHM, audience: DOCUMENT_LINK_AUDIENCE, expiresIn: DOCUMENT_LINK_TTL_SECONDS },
   );
 }
@@ -126,7 +164,7 @@ export type DocumentLink = { userId: string; documentId: string; version: number
 /** Verifies a document link; the error says whether it expired. */
 export function verifyDocumentLink(raw: string): DocumentLink | "expired" | "invalid" {
   try {
-    const p = jwt.verify(raw, getJwtSecret(), { algorithms: [JWT_ALGORITHM], audience: DOCUMENT_LINK_AUDIENCE }) as any;
+    const p = jwt.verify(raw, getJwtKey(), { algorithms: [JWT_ALGORITHM], audience: DOCUMENT_LINK_AUDIENCE }) as any;
     if (typeof p.sub !== "string" || typeof p.doc !== "string" || typeof p.v !== "number") return "invalid";
     return { userId: p.sub, documentId: p.doc, version: p.v, versionId: typeof p.vid === "string" ? p.vid : undefined };
   } catch (err) {
@@ -144,7 +182,7 @@ export function signFileTicket(user: JwtPayload): string {
       syndicateId: user.syndicateId,
       name: user.name,
     },
-    getJwtSecret(),
+    getJwtKey(),
     {
       algorithm: JWT_ALGORITHM,
       audience: FILE_TICKET_AUDIENCE,
@@ -387,7 +425,7 @@ export function validateAuthConfig(): void {
 /** Access token: short-lived (15 min) */
 export function signToken(payload: JwtPayload): string {
   const { mcp, ...claims } = payload;
-  return jwt.sign(mcp ? { ...claims, mcp: true } : claims, getJwtSecret(), {
+  return jwt.sign(mcp ? { ...claims, mcp: true } : claims, getJwtKey(), {
     expiresIn: "15m",
     algorithm: JWT_ALGORITHM,
   });

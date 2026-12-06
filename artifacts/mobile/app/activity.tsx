@@ -1,7 +1,7 @@
 import { Feather } from "@/components/ui/Feather";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -21,6 +21,8 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useBreakpoints } from "@/hooks/useBreakpoints";
 import { useColors } from "@/hooks/useColors";
 import { audit as auditApi } from "@/services/api";
+import { auditActionLabel, auditEntityLabel, systemActorLabel } from "@/lib/auditLabels";
+import { localizeAuditDetails } from "@/lib/auditDetails";
 
 type ActivityCategory = "all" | "auth" | "finance" | "governance" | "documents" | "elections" | "marketplace" | "members" | "chat" | "system";
 
@@ -42,6 +44,10 @@ interface ActivityLog {
   id: string;
   category: Exclude<ActivityCategory, "all">;
   action: string;
+  /** Raw codes kept to rebuild the labels when the language changes. */
+  actionCode?: string;
+  entityCode?: string;
+  entityShortId?: string;
   target: string;
   detail?: string;
   user: string;
@@ -63,6 +69,11 @@ const SEVERITY_CONFIG: Record<Severity, { color: string; bg: string }> = {
 // ─── Entity → Category mapping ────────────────────────────────────────────────
 
 const ENTITY_TO_CATEGORY: Record<string, Exclude<ActivityCategory, "all">> = {
+  // Checked first (substring match): calls for funds, expenses, bank and the org chart were filed under « System »,
+  // and « expense_justification_vote » under elections.
+  appel: "finance", expense: "finance", treasury: "finance", bank: "finance", statement: "finance",
+  reconciliation: "finance", allocation: "finance", delivery_note: "finance", subscription: "finance",
+  org_: "governance", mandate: "governance", acte: "governance", conseil: "governance", announcement: "governance",
   auth: "auth", user: "auth", login: "auth", session: "auth", password: "auth",
   transaction: "finance", payment: "finance", cotisation: "finance", invoice: "finance",
   bon: "finance", budget: "finance", salary: "finance", caisse: "finance",
@@ -91,20 +102,21 @@ function inferSeverity(action: string): Severity {
   return "info";
 }
 
-function relativeLabel(iso: string, locale: string, justNow: string): string {
+/**
+ * Intl.RelativeTimeFormat is missing from Hermes on Android: the constructor threw
+ * and every event read « just now » (found on 6 December 2026). The app's own
+ * translations are used instead.
+ */
+function relativeLabel(iso: string, t: (key: string) => string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return justNow;
-  try {
-    const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-    if (mins < 60) return formatter.format(-mins, "minute");
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return formatter.format(-hrs, "hour");
-    const days = Math.floor(hrs / 24);
-    return formatter.format(-days, "day");
-  } catch {
-    return justNow;
-  }
+  if (!Number.isFinite(mins) || mins < 1) return t("justNow");
+  const n = (key: string, value: number) => t(key).replace("{n}", String(value));
+  if (mins < 60) return n("activityMinutesAgoN", mins);
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return n("activityHoursAgoN", hrs);
+  const days = Math.floor(hrs / 24);
+  return days === 1 ? t("yesterday") : n("agendaDaysAgoN", days);
 }
 
 function safeDate(iso: string | null | undefined): Date | null {
@@ -117,14 +129,20 @@ function mapApiLog(raw: {
   id: string; userId: string; userName: string | null; syndicateId: string | null;
   action: string; entity: string; entityId: string | null; details: string | null; createdAt: string;
 }): ActivityLog {
-  const userName = raw.userName ?? "Système";
+  // No author: the system. Its name is given in the reader's language at display time.
+  const userName = raw.userName ?? "";
   const avatar = userName.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "SY";
   const d = safeDate(raw.createdAt);
-  const ts = d ? d.toISOString().slice(0, 16).replace("T", " ") : "";
+  // Local time: the UTC slice was read back as local time, shifting « x minutes ago » and the day grouping.
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const ts = d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
   return {
     id: raw.id,
     category: inferCategory(raw.entity ?? ""),
     action: raw.action ?? "",
+    actionCode: raw.action ?? "",
+    entityCode: raw.entity ?? "",
+    entityShortId: raw.entityId ? raw.entityId.slice(0, 8) : "",
     target: raw.entityId ? `${raw.entity ?? ""} #${raw.entityId.slice(0, 8)}` : (raw.entity ?? ""),
     detail: raw.details ?? undefined,
     user: userName,
@@ -146,7 +164,18 @@ export default function ActivityScreen() {
   const isAdmin = user?.role !== "member";
   const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-US" : lang === "es" ? "es-ES" : "fr-MA";
 
-  const [activities, setActivities] = useState<ActivityLog[]>([]);
+  const [rawActivities, setActivities] = useState<ActivityLog[]>([]);
+  // Codes shown as readable labels in the reader's language (lib/auditLabels).
+  const activities = useMemo(
+    () =>
+      rawActivities.map((l) => ({
+        ...l,
+        action: auditActionLabel(l.actionCode ?? l.action, lang),
+        target: l.entityCode !== undefined ? `${auditEntityLabel(l.entityCode, lang)}${l.entityShortId ? ` #${l.entityShortId}` : ""}` : l.target,
+        user: l.user || systemActorLabel(lang),
+      })),
+    [rawActivities, lang],
+  );
   const [loadingApi, setLoadingApi] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [category, setCategory] = useState<ActivityCategory>("all");
@@ -339,7 +368,7 @@ export default function ActivityScreen() {
                     </View>
                   </View>
                   <Text style={[styles.logTime, { color: colors.mutedForeground }]}>
-                    {log.timestamp ? relativeLabel(log.timestamp.replace(" ", "T"), locale, t("justNow")) : ""}
+                    {log.timestamp ? relativeLabel(log.timestamp.replace(" ", "T"), t) : ""}
                   </Text>
                 </View>
                 <Text style={[styles.logAction, { color: colors.foreground }]}>{log.action}</Text>
@@ -391,7 +420,7 @@ export default function ActivityScreen() {
                 <View style={[styles.detailSection, { backgroundColor: colors.background, borderColor: colors.border }]}>
                   {[
                      { label: t("activityTarget"), value: log.target },
-                     { label: t("activityDetail"), value: log.detail ?? "—" },
+                     { label: t("activityDetail"), value: log.detail ? localizeAuditDetails(log.detail, lang) : "—" },
                      { label: t("detailUser"), value: log.userRole ? `${log.user} (${log.userRole})` : log.user },
                      { label: t("detailTimestamp"), value: log.timestamp },
                      log.ip ? { label: t("detailIP"), value: log.ip } : null,

@@ -35,12 +35,14 @@ import Modal from "@/components/ui/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import RoleGuard from "@/components/RoleGuard";
 import { useAuth } from "@/context/AuthContext";
-import { useLanguage } from "@/context/LanguageContext";
+import { getLastLanguage, useLanguage } from "@/context/LanguageContext";
 import { useBreakpoints } from "@/hooks/useBreakpoints";
 import { useColors } from "@/hooks/useColors";
 import { useToast } from "@/context/ToastContext";
 import { marketplace } from "@/features/marketplace/api";
 import { ErrorState, LoadingState } from "@/components/DataState";
+import { currencyUnit } from "@/lib/currency";
+import { categoryLabelKey } from "@/features/marketplace/catalog";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -213,6 +215,11 @@ function ModerationDashboard() {
 
   const [activeTab, setActiveTab] = useState<StatusTab>("pending_review");
   const [products,  setProducts]  = useState<Product[]>([]);
+  // The queue showed the API's first page (20 of 47 pending) and called it the count.
+  const [productsTotal, setProductsTotal] = useState<number | null>(null);
+  const [productsPage,  setProductsPage]  = useState(1);
+  const [productsPages, setProductsPages] = useState(1);
+  const [loadingMore,   setLoadingMore]   = useState(false);
   const [stats,     setStats]     = useState<Record<string, number>>({});
   const [loading,   setLoading]   = useState(true);
   const [productsError, setProductsError] = useState(false);
@@ -252,9 +259,14 @@ function ModerationDashboard() {
       if (tab === "reported") {
         const res = await marketplace.reported();
         setProducts((res.data as Product[]) ?? []);
+        setProductsTotal(null); setProductsPage(1); setProductsPages(1);
       } else {
-        const res = await marketplace.products({ status: tab });
+        const res = await marketplace.products({ status: tab, page: "1", limit: "50" });
+        const pg = (res as any).pagination ?? {};
         setProducts((res.data as Product[]) ?? []);
+        setProductsTotal(Number(pg.total ?? (res.data ?? []).length));
+        setProductsPage(1);
+        setProductsPages(Number(pg.pages ?? 1));
       }
     } catch {
       setProductsError(true);
@@ -289,6 +301,24 @@ function ModerationDashboard() {
   }, [fetchProducts, fetchStats]);
 
   useEffect(() => { fetchAll(activeTab); }, [activeTab, fetchAll]);
+
+  const fetchMoreProducts = async () => {
+    if (loadingMore || activeTab === "reported" || productsPage >= productsPages) return;
+    setLoadingMore(true);
+    try {
+      const next = productsPage + 1;
+      const res = await marketplace.products({ status: activeTab, page: String(next), limit: "50" });
+      setProducts((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...((res.data as Product[]) ?? []).filter((p) => !seen.has(p.id))];
+      });
+      setProductsPage(next);
+    } catch {
+      // the next scroll retries
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const onRefresh  = () => { setRefreshing(true); fetchAll(activeTab); };
   const switchTab  = (tab: StatusTab) => { setActiveTab(tab); setProducts([]); };
@@ -457,7 +487,7 @@ function ModerationDashboard() {
         <Feather name={tabConfig.icon} size={14} color={tabConfig.color} />
         <Text style={[styles.tabLabel, { color: tabConfig.color }]}>
            {t(tabConfig.labelKey)}
-           {products.length > 0 ? ` · ${products.length} ${t("marketplaceProductUnit")}` : ""}
+           {(productsTotal ?? products.length) > 0 ? ` · ${productsTotal ?? products.length} ${t("marketplaceProductUnit")}` : ""}
         </Text>
       </View>
 
@@ -498,6 +528,9 @@ function ModerationDashboard() {
           )}
           contentContainerStyle={[styles.list, { paddingBottom: isWide ? 32 : insets.bottom + 100 }]}
           showsVerticalScrollIndicator={false}
+          onEndReached={() => void fetchMoreProducts()}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.primary} style={{ marginVertical: 16 }} /> : undefined}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
           ListEmptyComponent={
             <View style={styles.centered}>
@@ -667,12 +700,12 @@ function ModerationDashboard() {
                 })()}
 
                 <Text style={[styles.detailTitle, { color: colors.foreground }]}>{detailProduct.name}</Text>
-                <Text style={[styles.detailPrice, { color: colors.tint  }]}>{formatMAD(detailProduct.price, locale)} MAD</Text>
+                <Text style={[styles.detailPrice, { color: colors.tint  }]}>{formatMAD(detailProduct.price, locale)} {currencyUnit(getLastLanguage())}</Text>
 
                 {/* Info grid */}
                 <View style={[styles.infoGrid, { borderColor: colors.border }]}>
                   {([
-                    { label: t("adminMkCategory"), value: detailProduct.category },
+                    { label: t("adminMkCategory"), value: detailProduct.category ? t(categoryLabelKey(detailProduct.category)) : detailProduct.category },
                     { label: t("adminMkBrand"), value: detailProduct.brand },
                     { label: t("adminMkModel"), value: detailProduct.model },
                     { label: t("marketplaceConditionLabel"), value: detailProduct.condition ? t(CONDITION_LABELS[detailProduct.condition] ?? "") : detailProduct.condition },
@@ -906,7 +939,7 @@ function ProductCard({
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.cardName,  { color: colors.foreground }]} numberOfLines={2}>{p.name ?? ""}</Text>
-          <Text style={[styles.cardPrice, { color: colors.tint    }]}>{formatMAD(p.price, locale)} MAD</Text>
+          <Text style={[styles.cardPrice, { color: colors.tint    }]}>{formatMAD(p.price, locale)} {currencyUnit(getLastLanguage())}</Text>
         </View>
         {(p.reportCount ?? 0) > 0 && (
           <View style={[styles.reportCountBadge, { backgroundColor: colors.danger }]}>
@@ -918,7 +951,7 @@ function ProductCard({
 
       {/* Metadata */}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        {p.category    && <MetaRow icon="tag"      label={p.category}                                         colors={colors} />}
+        {p.category    && <MetaRow icon="tag"      label={t(categoryLabelKey(p.category))}                                         colors={colors} />}
         {(p.brand || p.model) && <MetaRow icon="box" label={[p.brand, p.model].filter(Boolean).join(" · ")} colors={colors} />}
         {p.sellerName  && <MetaRow icon="user"     label={p.sellerName}                                       colors={colors} />}
         {p.building    && <MetaRow icon="home"     label={p.building}                                         colors={colors} />}

@@ -35,7 +35,7 @@ export default function ChangePasswordScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   const canSubmit =
-    !!oldPwd && newPwd.length >= 8 && newPwd === confirmPwd && !submitting;
+    !!oldPwd && newPwd.length >= 8 && newPwd === confirmPwd && newPwd !== oldPwd && !submitting;
 
   const submit = async () => {
     if (newPwd !== confirmPwd) {
@@ -56,8 +56,9 @@ export default function ChangePasswordScreen() {
       });
       await logout();
       router.replace("/login");
-    } catch {
-      showToast({ type: "error", title: t("error"), message: t("profilePasswordChangeError") });
+    } catch (e: any) {
+      // The server's reason (wrong current password, same password…), not a generic failure.
+      showToast({ type: "error", title: t("error"), message: e?.message || t("profilePasswordChangeError") });
     } finally {
       setSubmitting(false);
     }
@@ -103,7 +104,12 @@ export default function ChangePasswordScreen() {
       {field(t("profileCurrentPassword"), oldPwd, setOldPwd)}
       {field(t("profileNewPassword"), newPwd, setNewPwd)}
       {field(t("profileConfirmPassword"), confirmPwd, setConfirmPwd)}
-      {confirmPwd && confirmPwd !== newPwd ? (
+      {/* The button stayed grey with no reason given: the rules are said under the fields. */}
+      {newPwd && newPwd.length < 8 ? (
+        <Text style={{ color: colors.destructive }}>{t("profilePasswordMinLength")}</Text>
+      ) : newPwd && oldPwd && newPwd === oldPwd ? (
+        <Text style={{ color: colors.destructive }}>{t("passwordMustDiffer")}</Text>
+      ) : confirmPwd && confirmPwd !== newPwd ? (
         <Text style={{ color: colors.destructive }}>{t("profilePasswordsMismatch")}</Text>
       ) : null}
       <TouchableOpacity

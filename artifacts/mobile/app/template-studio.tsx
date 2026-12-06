@@ -66,6 +66,8 @@ interface StudioStats {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
+const PRIORITY_KEYS: Record<string, string> = { low: "trPriorityLow", normal: "trPriorityNormal", high: "trPriorityHigh", urgent: "trPriorityUrgent" };
+
 const CATEGORIES = [
   { key: "all",             labelKey: "tsCategoryAll",            icon: "grid"          as const, color: "#5A4AD6" },
   { key: "meeting_minutes", labelKey: "tsCategoryMeeting",        icon: "clipboard"     as const, color: "#5A4AD6" },
@@ -612,17 +614,20 @@ function TemplateStudioContent() {
                 </TouchableOpacity>
               </View>
 
-              <KeyboardAwareScrollViewCompat bottomOffset={24} style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+              {/* flex: 1 inside a sheet of unset height (maxHeight, flex 0) collapsed to 0 px:
+                  the sheet showed only its title and the save button. */}
+              <KeyboardAwareScrollViewCompat bottomOffset={24} style={{ flexGrow: 0, flexShrink: 1 }} showsVerticalScrollIndicator={false}>
                 {/* Info rows */}
       {[
                    { k: t("tsSyndicate"), v: selectedReq.syndicateName },
                    { k: t("tsRequester"), v: selectedReq.requesterName },
-                   { k: t("tsCategory"), v: selectedReq.category },
-                   { k: t("tsPriority"),  v: selectedReq.priority },
+                   // Category and priority were shown as codes (« contracts », « normal »).
+                   { k: t("tsCategory"), v: (() => { const c = CATEGORIES.find((x) => x.key === selectedReq.category); return c ? t(c.labelKey) : selectedReq.category; })() },
+                   { k: t("tsPriority"),  v: PRIORITY_KEYS[selectedReq.priority] ? t(PRIORITY_KEYS[selectedReq.priority]) : selectedReq.priority },
                    { k: t("tsSubmittedOn"), v: new Date(selectedReq.createdAt).toLocaleDateString(`${lang}-MA`, { dateStyle: "long" }) },
-                  selectedReq.businessPurpose ? { k: "Contexte", v: selectedReq.businessPurpose } : null,
-                  selectedReq.requiredFields   ? { k: "Champs requis", v: selectedReq.requiredFields } : null,
-                  selectedReq.legalNotes       ? { k: "Références légales", v: selectedReq.legalNotes } : null,
+                  selectedReq.businessPurpose ? { k: t("tsContext"), v: selectedReq.businessPurpose } : null,
+                  selectedReq.requiredFields   ? { k: t("tsRequiredFields"), v: selectedReq.requiredFields } : null,
+                  selectedReq.legalNotes       ? { k: t("tsLegalRefs"), v: selectedReq.legalNotes } : null,
                 ].filter(Boolean).map((row: any) => (
                   <View key={row.k} style={styles.reviewInfoRow}>
                     <Text style={styles.reviewInfoKey}>{row.k}</Text>
@@ -691,6 +696,11 @@ function TemplateStudioContent() {
                 disabled={reviewSubmitting}
                 onPress={async () => {
                   if (!selectedReq) return;
+                  // The field says « (requis) »: a rejection reaches the requester with its reason.
+                  if (reviewStatus === "rejected" && !reviewReason.trim()) {
+                    showToast({ type: "warning", message: t("tsRejectionReasonRequired") });
+                    return;
+                  }
                   setReviewSubmitting(true);
                   try {
                     await requestsApi.review(selectedReq.id, {
@@ -701,8 +711,8 @@ function TemplateStudioContent() {
                      showToast({ type: "success", message: t("tsDecisionSaved") });
                     setSelectedReq(null);
                     loadRequests();
-                  } catch {
-                     showToast({ type: "error", message: t("tsActionError") });
+                  } catch (e: any) {
+                     showToast({ type: "error", message: e?.message || t("tsActionError") });
                   } finally {
                     setReviewSubmitting(false);
                   }

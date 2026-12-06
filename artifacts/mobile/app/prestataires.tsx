@@ -68,14 +68,16 @@ const STRINGS = {
   attachProof: { fr: "Joindre une image ou un PDF justifiant le besoin", en: "Attach an image or PDF explaining the need", ar: "إرفاق صورة أو ملف PDF يوضح الحاجة", es: "Adjuntar una imagen o PDF que justifique la necesidad" },
   proofHelper: { fr: "Obligatoire : une photo, un devis ou un document PDF expliquant pourquoi ce prestataire est nécessaire.", en: "Required: a photo, quote, or PDF explaining why this provider is needed.", ar: "مطلوب: صورة أو عرض سعر أو ملف PDF يوضح سبب الحاجة إلى مزود الخدمة.", es: "Obligatorio: una foto, presupuesto o PDF que explique por qué se necesita este proveedor." },
   createProvider: { fr: "Créer le prestataire", en: "Create provider", ar: "إنشاء المزود", es: "Crear proveedor" },
-  contracts: { fr: "contrat", en: "contract", ar: "عقد", es: "contrato" },
-  contractsPlural: { fr: "contrats", en: "contracts", ar: "عقود", es: "contratos" },
+  // Only active contracts are counted: « 0 contrats » hid the expired ones.
+  contracts: { fr: "contrat actif", en: "active contract", ar: "عقد نشط", es: "contrato activo" },
+  contractsPlural: { fr: "contrats actifs", en: "active contracts", ar: "عقود نشطة", es: "contratos activos" },
   openWorksCount: { fr: "travaux en cours", en: "works in progress", ar: "أشغال قيد التنفيذ", es: "obras en curso" },
   expiringContract: { fr: "Contrat expirant", en: "Expiring contract", ar: "عقد منتهٍ قريباً", es: "Contrato por vencer" },
   endDate: { fr: "Fin", en: "End", ar: "النهاية", es: "Fin" },
   contactsLabel: { fr: "Contact", en: "Contact", ar: "الاتصال", es: "Contacto" },
   call: { fr: "Appeler", en: "Call", ar: "اتصال", es: "Llamar" },
   suspended: { fr: "Suspendu", en: "Suspended", ar: "موقوف", es: "Suspendido" },
+  inactiveLabel: { fr: "Inactif", en: "Inactive", ar: "غير نشط", es: "Inactivo" },
   activeLabel: { fr: "Actif", en: "Active", ar: "نشط", es: "Activo" },
   monthlyActive: { fr: "Contrats actifs / mois", en: "Active contracts / month", ar: "العقود النشطة / شهرياً", es: "Contratos activos / mes" },
   attachmentAdded: { fr: "Justificatif joint (image/PDF)", en: "Proof attached (image/PDF)", ar: "تم إرفاق الإثبات (صورة/PDF)", es: "Comprobante adjunto (imagen/PDF)" },
@@ -317,7 +319,7 @@ function PrestatairesScreenInner() {
                         {rating > 0 ? ` · ★ ${rating.toFixed(1)}` : ""}
                       </Text>
                     </View>
-                    <StatusBadge label={p.status === "active" ? STRINGS.activeLabel[L] : STRINGS.suspended[L]} tone={p.status === "active" ? "success" : "danger"} icon={null} />
+                    <StatusBadge label={p.status === "active" ? STRINGS.activeLabel[L] : p.status === "suspended" ? STRINGS.suspended[L] : STRINGS.inactiveLabel[L]} tone={p.status === "active" ? "success" : "danger"} icon={null} />
                   </View>
 
                   <View style={[styles.section, { borderTopColor: colors.border }]}>

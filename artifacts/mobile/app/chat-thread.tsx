@@ -876,7 +876,8 @@ export default function ChatThreadScreen() {
                             color={msg.isMe ? "#fff" : colors.primary}
                           />
                         </View>
-                        <View style={{ flex: 1 }}>
+                        {/* flex: 1 collapsed to zero width in the content-sized bubble: name and « Open » were hidden. */}
+                        <View style={{ flexShrink: 1 }}>
                           <Text
                             style={[
                               styles.docName,

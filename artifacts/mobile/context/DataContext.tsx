@@ -350,6 +350,8 @@ export interface Alert {
   target: "all" | "admin" | "member";
   /** Screen the notification is about, when this user may open it. */
   link?: string | null;
+  /** Condominium the alert belongs to (the platform owner reads them all). */
+  syndicateId?: string | null;
 }
 
 export interface SubscriptionPlan {
@@ -448,6 +450,8 @@ interface DataContextType {
   refreshLegalAlerts: () => Promise<boolean>;
   products: Product[];
   transactions: Transaction[];
+  /** Income of the journal (server definition), the figure every finance screen shows. */
+  ledgerIncome: number | null;
   salaries: SalaryRecord[];
   caisseEntries: CaisseEntry[];
   conversations: ChatConversation[];
@@ -597,6 +601,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [documentsLoadError, setDocumentsLoadError] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [ledgerIncome, setLedgerIncome] = useState<number | null>(null);
   const [salaries, setSalaries] = useState<SalaryRecord[]>([]);
   const [caisseEntries, setCaisseEntries] = useState<CaisseEntry[]>([]);
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
@@ -662,7 +667,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const LEDGER_READERS = ["syndicate_admin", "treasurer", "president", "committee_member"];
         const FINANCE_STAFF = ["syndicate_admin", "treasurer"];
         const results = await Promise.allSettled([
-          onlyFor(MEMBER_DIRECTORY, () => directoryApi.members.list()),
+          onlyFor(MEMBER_DIRECTORY, () => directoryApi.members.listAll()),
           governanceApi.elections.list(),
           // Tenants are not co-owners: the API refuses them the assemblies.
           role === "tenant"
@@ -848,6 +853,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
         if (transactionsRes.status === "fulfilled") {
           const rows = (transactionsRes.value as { data: unknown[] }).data;
+          const income = (transactionsRes.value as { totals?: { inflow?: number } }).totals?.inflow;
+          setLedgerIncome(typeof income === "number" ? income : null);
           if (rows?.length) {
             setTransactions(
               rows.map((r: unknown) => {
@@ -1008,6 +1015,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                   read: Boolean((row as any).readByUser ?? row.read),
                   target: (row.target as Alert["target"]) ?? "all",
                   link: typeof row.link === "string" ? row.link : null,
+                  syndicateId: typeof row.syndicateId === "string" ? row.syndicateId : null,
                 };
               }),
             );
@@ -1367,7 +1375,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const addPartner = async (p: Partner): Promise<boolean> => {
     setPartners((prev) => [p, ...prev]);
     try {
-      await api.content.addPartner(p);
+      // Keep the id the server gave: with the local « p… » id, activating the new
+      // partner before a reload targeted an id the server did not know (404).
+      const res = await api.content.addPartner(p);
+      const saved = res?.data as Partial<Partner> | undefined;
+      if (saved?.id) setPartners((prev) => prev.map((x) => (x.id === p.id ? { ...p, ...saved } as Partner : x)));
       return true;
     } catch {
       setPartners((prev) => prev.filter((partner) => partner.id !== p.id));
@@ -1462,6 +1474,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           read: Boolean((row as any).readByUser ?? row.read),
           target: (row.target as Alert["target"]) ?? "all",
           link: typeof row.link === "string" ? row.link : null,
+                  syndicateId: typeof row.syndicateId === "string" ? row.syndicateId : null,
         })),
       );
     } catch {
@@ -1962,6 +1975,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         refreshLegalAlerts,
         products,
         transactions,
+        ledgerIncome,
         salaries,
         caisseEntries,
         conversations,

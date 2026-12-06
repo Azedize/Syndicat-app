@@ -23,6 +23,7 @@ import { useColors } from "@/hooks/useColors";
 import ScreenHeader from "@/components/ScreenHeader";
 import { useLanguage } from "@/context/LanguageContext";
 import { marketplace } from "@/features/marketplace/api";
+import { currencyUnit } from "@/lib/currency";
 
 type OrderStatus = "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
 type Tab = "purchases" | "sales";
@@ -54,7 +55,7 @@ const STATUS_KEYS: Record<OrderStatus, string> = {
 
 function formatMoney(value: number, lang: "fr" | "en" | "ar" | "es") {
   const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-US" : lang === "es" ? "es" : "fr-MA";
-  return `${value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
+  return `${value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currencyUnit(lang)}`;
 }
 
 function formatDate(value: string, lang: "fr" | "en" | "ar" | "es") {

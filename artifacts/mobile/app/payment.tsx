@@ -44,6 +44,8 @@ interface PendingPlan {
   planPrice?: string;
   planYearlyPrice?: string;
   planInterval?: string;
+  /** "change": opened from Subscriptions by a syndic already subscribed, not during sign-up. */
+  source?: "change";
 }
 
 const PAYMENT_METHODS = [
@@ -290,7 +292,7 @@ export default function PaymentScreen() {
         <View style={{ gap: 6 }}>
           <Text style={[s.title, { color: isDark ? "#EEEBFC" : "#120F2C" }]}>{t("paymentHeaderTitle")}</Text>
           <Text style={[s.subtitle, { color: isDark ? "rgba(232,240,254,0.55)" : "#6A6680" }]}>
-            {t("paymentHeaderStep")}
+            {plan.source === "change" ? t("paymentHeaderChange") : t("paymentHeaderStep")}
           </Text>
         </View>
 
@@ -311,6 +313,8 @@ export default function PaymentScreen() {
             <Text style={[s.sectionLabel, { color: isDark ? "rgba(232,240,254,0.45)" : "#A6A1BE" }]}>
               {t("paymentBillingSection")}
             </Text>
+            {/* Yearly only when the plan has a yearly price (it showed 0 MAD otherwise). */}
+            {yearlyPrice !== null && (
             <View style={[s.toggleWrap, { backgroundColor: isDark ? "rgba(255,255,255,0.06)" : "rgba(37,99,235,0.07)", borderColor: isDark ? "rgba(255,255,255,0.1)" : "rgba(37,99,235,0.15)" }]}>
               <TouchableOpacity
                 style={[s.toggleBtn, billing === "monthly" && { backgroundColor: color }]}
@@ -336,6 +340,7 @@ export default function PaymentScreen() {
                  ) : null}
               </TouchableOpacity>
             </View>
+            )}
 
             {/* Price display */}
             <View style={[s.priceBox, { backgroundColor: color + "10", borderColor: color + "25" }]}>
@@ -443,7 +448,8 @@ export default function PaymentScreen() {
         {/* Skip option for already-paying users */}
         <TouchableOpacity
           style={{ alignItems: "center", paddingVertical: 8 }}
-          onPress={() => router.replace("/team-invite" as any)}
+          // A plan change goes back to Subscriptions, not to the sign-up's team invitation.
+          onPress={() => (plan.source === "change" ? router.back() : router.replace("/team-invite" as any))}
         >
           <Text style={[s.skipText, { color: isDark ? "rgba(232,240,254,0.35)" : "#A6A1BE" }]}>
             {t("paymentPayLater")}

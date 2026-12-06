@@ -23,7 +23,10 @@ export default function SubscriptionBanner() {
   const [dismissed, setDismissed] = useState(false);
   const fadeAnim = React.useRef(new Animated.Value(0)).current;
 
-  const shouldCheck = user?.role === "syndicate_admin";
+  // Every role writes something (payments, claims, votes): all must learn the
+  // condominium is read-only before a 402. Renewal warnings stay for the syndic.
+  const isSyndic = user?.role === "syndicate_admin";
+  const shouldCheck = !!user && user.role !== "super_admin";
 
   useEffect(() => {
     if (!shouldCheck || !token) return;
@@ -39,7 +42,7 @@ export default function SubscriptionBanner() {
     check();
     const iv = setInterval(check, POLL_MS);
     return () => clearInterval(iv);
-  }, [token, shouldCheck]);
+  }, [token, shouldCheck, user?.id, user?.syndicateId]);
 
   if (!status || !shouldCheck || dismissed) return null;
 
@@ -47,8 +50,7 @@ export default function SubscriptionBanner() {
 
   const visible =
     isReadOnly ||
-    effectiveStatus === "grace" ||
-    (daysRemaining !== null && daysRemaining <= 7);
+    (isSyndic && (effectiveStatus === "grace" || (daysRemaining !== null && daysRemaining <= 7)));
 
   if (!visible) return null;
 
@@ -56,7 +58,7 @@ export default function SubscriptionBanner() {
 
   const cfg = isReadOnly
     ? { bg: "#C8323C15", border: "#C8323C40", icon: "alert-circle" as const, color: "#C8323C",
-        text: t("sbReadOnly") }
+        text: t(isSyndic ? "sbReadOnly" : "sbReadOnlyMember") }
     : isGrace
     ? { bg: "#C9851115", border: "#C9851140", icon: "alert-triangle" as const, color: "#C98511",
         text: t("sbGrace").replace("{n}", String(daysRemaining ?? 0)) }
@@ -68,7 +70,8 @@ export default function SubscriptionBanner() {
   return (
     <Animated.View style={[styles.banner, { backgroundColor: cfg.bg, borderColor: cfg.border, opacity: fadeAnim }]}>
       <Feather name={cfg.icon} size={13} color={cfg.color} />
-      <Text style={[styles.text, { color: cfg.color }]} numberOfLines={1}>{cfg.text}</Text>
+      <Text style={[styles.text, { color: cfg.color }]} numberOfLines={isSyndic ? 1 : 2}>{cfg.text}</Text>
+      {isSyndic && (
       <TouchableOpacity
         style={[styles.upgradeBtn, { backgroundColor: cfg.color }]}
         onPress={() => router.push("/abonnements" as any)}
@@ -76,6 +79,7 @@ export default function SubscriptionBanner() {
       >
         <Text style={styles.upgradeBtnText}>{t("sbRenew")}</Text>
       </TouchableOpacity>
+      )}
       {!isReadOnly && (
         <TouchableOpacity onPress={() => setDismissed(true)} style={styles.dismiss}>
           <Feather name="x" size={13} color={cfg.color} />

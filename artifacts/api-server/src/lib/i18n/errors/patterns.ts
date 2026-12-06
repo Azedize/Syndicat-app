@@ -22,6 +22,7 @@ export const ERROR_PATTERNS: readonly ErrorPattern[] = [
   [/^Rôle invalide\. Valeurs acceptées: (.+)$/, "INVALID_ROLE", "Rôle invalide. Valeurs acceptées : {1}", "Invalid role. Accepted values: {1}", "دور غير صالح. القيم المقبولة: {1}"],
   [/^L'email (.+) est déjà utilisé$/, "EMAIL_TAKEN", "L'adresse {1} est déjà utilisée", "The address {1} is already in use.", "العنوان {1} مستخدم بالفعل."],
   [/^(\d+) répartition\(s\) finalisée\(s\) utilisent la version actuelle sur ces dates : elles ne seront pas recalculées\. Confirmez, puis corrigez-les explicitement si nécessaire\.$/, "ALLOCATIONS_NOT_RECALCULATED", "{1} répartition(s) finalisée(s) utilisent la version actuelle sur ces dates : elles ne seront pas recalculées. Confirmez, puis corrigez-les explicitement si nécessaire.", "{1} finalised allocation(s) use the current version on these dates: they will not be recalculated. Confirm, then correct them explicitly if needed.", "{1} توزيعًا نهائيًا يستعمل النسخة الحالية في هذه التواريخ: لن يُعاد حسابها. أكّد ثم صحّحها صراحةً عند الحاجة."],
+  [/^Les votes saisis \((\d+) tantièmes\) dépassent le total de la copropriété \((\d+) tantièmes\)\.$/, "AG_VOTES_EXCEED_TOTAL", "Les votes saisis ({1} tantièmes) dépassent le total de la copropriété ({2} tantièmes).", "The votes entered ({1} shares) exceed the condominium's total ({2} shares).", "الأصوات المدخلة ({1} حصة) تتجاوز مجموع الملكية المشتركة ({2} حصة)."],
 
   [/^(\d+) caractères au maximum$/, "TEXT_TOO_LONG", "{1} caractères au maximum", "{1} characters at most.", "{1} حرفًا كحد أقصى."],
 

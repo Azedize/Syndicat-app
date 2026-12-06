@@ -43,7 +43,9 @@ router.post(
     const rawSig = result.data.signatureData;
     if (rawSig && rawSig.trim().length > 0) {
       const looksLikeSvg = /^\s*(?:<\?xml[^>]*>\s*)?<svg/i.test(rawSig.trim());
-      if (!looksLikeSvg) {
+      // A drawn signature never needs scripts, event handlers or embedded HTML.
+      const unsafeSvg = /<script|<foreignObject|\son[a-z]+\s*=|javascript:/i.test(rawSig);
+      if (!looksLikeSvg || unsafeSvg) {
         res.status(422).json({
           error: "Les données de signature ne sont pas un SVG valide",
         });

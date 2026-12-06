@@ -2342,3 +2342,169 @@ Détail : `reports/mizan-final-production-readiness.md`.
 - Statistiques : périodes réellement calculées (paramètre `months`), mois localisés, nombres localisés, tickets ouverts de l'API.
 - Création de copropriété : motif réel d'un échec d'envoi SMS, plus de compte à rebours après un échec. **Bloqué en test** au-delà de l'étape 2 (vérification SMS obligatoire, envois coupés).
 - `emulator-pass3` étendu à 67 contrôles ; régression 57/58 (échec `election-audit` antérieur).
+
+## 2026-11-15 (suite) — Super admin : abonnements, tableau national, modération, modèles
+
+- Abonnements : tuiles qui somment le total ; changement de plan du super admin par modification (échouait toujours) ; choix d'un plan par le syndic via l'écran de paiement (échouait toujours) ; option annuelle et remises seulement si un prix annuel existe ; « Résilier » ; API : journalisation des changements d'abonnement.
+- Facturation : nouvelle route `GET /subscriptions/invoices/all` (super admin, lecture) ; confirmation d'une facture demandée puis envoyée en supervision.
+- Paiement : plus de « actif dès aujourd'hui » ; contexte « changement de plan ».
+- Tableau national : taux de recouvrement des appels de fonds (au lieu de l'ancienne table `cotisations`), immeubles, n° d'enregistrement, syndic ; alertes avec copropriété, date localisée, rôle traduit.
+- Modération marketplace : vrai total, pagination. Studio des modèles : fenêtre de décision réparée, motif de refus obligatoire, libellés traduits.
+- `emulator-pass3` : 81 contrôles ; régression 57/58 (échec `election-audit` antérieur).
+
+## 2026-11-21 — Propriétaire simple et première connexion sur émulateur
+
+- Retard des charges : un appel non soldé après son échéance est en retard quel que soit son statut (accueil et résumé des charges ; API `stats.overdue`).
+- Charges du propriétaire : « Réglé » au lieu du vocabulaire du syndic ; montant invalide signalé dès la saisie.
+- Déclaration de versement, procuration, vote et refus du double vote vérifiés sur émulateur.
+- Première connexion : règles du mot de passe sous les champs, motif du serveur affiché.
+- `emulator-pass3` : 86 contrôles ; régression : 57 suites sur 58 sans échec ; `governance-rules` avait cessé de trouver sa copropriété de test (la date a fait expirer des abonnements et mes comptes de test sans lot comptaient comme copropriétaires) : sélection corrigée, 46/46 ; `election-audit` 33/34, même échec antérieur.
+
+## 2026-11-21 (suite) — Président, trésorière, locataire sur émulateur
+
+- Charges : président, secrétaire et membre du conseil voient et paient leurs propres appels (écran et API) ; la trésorière déclare ses propres paiements. 76 comptes avec des impayés étaient bloqués.
+- Alerte « Paiement à valider » : désigne le syndic ou le trésorier.
+- Trésorerie : catégories de dépenses traduites. Circuits d'approbation : plus de compteurs à côté de « accès réservé ».
+- Réunions : « à venir » selon la date ; confirmation pour une date passée.
+- Accueil : « Mon statut » selon le compte quand aucune fiche copropriétaire n'est lisible (locataire).
+- Journal de test par test : `reports/emulator-test-log.md` (point de reprise).
+- Accueil : solde de charges affiché aux membres du bureau débiteurs.
+- Attestation de paiement : tous les appels de la personne (plusieurs lots), montant en centimes.
+- `emulator-pass3` : 96 contrôles ; régression 57/58 (échec `election-audit` antérieur).
+
+## 2026-11-22 — Membre du conseil, sécurité, base de données, performance
+
+- « Mon lot » : les lots possédés sont lus pour tous les rôles sauf locataire et super admin (`getUserLotIds`) ; un membre du conseil voyait « aucun logement lié ».
+- Abonnement expiré : message propre aux non-syndics (seul le syndic renouvelle).
+- API : 413 pour un corps trop volumineux et 400 pour un JSON mal formé (au lieu de 500).
+- Nouvelle suite `security-probes` (30 contrôles) ; 23 contrôles d'intégrité de la base sans incohérence réelle ; temps de réponse mesurés (médiane ≤ 118 ms).
+- `emulator-pass3` : 100 contrôles ; régression : 58 suites sur 59 sans échec (4 235 contrôles sur 4 236 parmi les suites qui les comptent) ; seul `election-audit` S7 échoue, décision métier en attente.
+
+## 2026-11-22 (après-midi) — Syndic : AG, copropriétaires, appels de fonds
+
+- Appels de fonds : des périodes qui se recouvrent (mois ou année sur des trimestres déjà émis, budget global et ses lignes) sont refusées (`PERIOD_OVERLAP`) ; avant, les mêmes mois pouvaient être appelés deux ou trois fois.
+- AG : votes mesurés sur le total réel des tantièmes des lots, jamais au-delà ; aucun vote sur une AG annulée ; statuts limités au parcours de l'écran ; prochaine AG = la plus proche ; erreur de vote affichée dans la fenêtre.
+- Copropriétaires : adresse déjà prise → 409 (au lieu de 500), noms vides refusés ; l'annuaire charge toutes les pages (plus de 50 copropriétaires).
+- `emulator-pass3` : 106 contrôles ; régression : 58 suites sur 59 sans échec (4 243 contrôles sur 4 244 parmi les suites qui les comptent) ; seul `election-audit` S7 échoue, décision métier en attente (`server-errors-i18n` corrigé : un texte anglais contenait un accent, 14/14 au nouveau passage).
+
+## 2026-11-28 — Syndic : budget prévisionnel, dépenses, réclamations
+
+- Budgets : la protection des périodes couvre tous les budgets d'un immeuble ; approbation par une AG qui a eu lieu seulement (pas annulée, pas à venir, pas une réunion du conseil) ; un budget approuvé ne revient plus en brouillon (AG figée) ; trimestres cohérents avec le montant annuel.
+- Dépenses : une même facture d'un fournisseur n'est plus enregistrée deux fois (`EXPENSE_DUPLICATE_INVOICE`).
+- Réclamations : pas d'intervention planifiée dans le passé (API et écran) ; date inexistante refusée dans l'écran ; date planifiée et statuts lisibles dans l'historique.
+- `emulator-pass3` : 114 contrôles ; régression : 58 suites sur 59 sans échec (4 239 contrôles sur 4 240) ; seul `election-audit` S7 échoue (décision métier en attente). Au premier passage, `journeys-test` échouait sur l'approbation de budget (règle trop stricte, assouplie) : 135/135 au nouveau passage.
+
+## 2026-11-28 (suite) — Trésorier : rapprochement, journal, relances
+
+- Rapprochement : toutes les lignes du relevé chargées (plus de limite à 100) ; un rapprochement se défait depuis l'écran (« Dissocier ») ; une ligne en anomalie ou ignorée se remet à rapprocher, sans garder l'ancienne note.
+- Journal : compteur « N écritures affichées sur T » et « Afficher plus ».
+- Relances : refusées quand aucun copropriétaire du lot n'a de compte (au lieu d'un faux « Rappel envoyé ») ; l'historique signale les relances sans destinataire ; motifs de refus traduits.
+- `emulator-pass3` : 119 contrôles ; régression : 58 suites sur 59 sans échec (4 247 contrôles sur 4 248) ; seul `election-audit` S7 échoue (décision métier en attente).
+
+## 2026-11-28 (fin) — Président et secrétaire : procès-verbaux, attestations, signatures
+
+- Procès-verbal d'AG : libellés et dates lisibles, pouvoirs et total des tantièmes, « PROJET » tant que l'AG n'est pas terminée.
+- Attestations : quote-part sur le total réel des tantièmes (plus de « / 10 000 ‰ ») ; la phrase d'attestation est imprimée ; unité, adresse, type de lot, référence et pied de page corrigés.
+- Signatures : SVG contenant un script refusés.
+- `emulator-pass3` : 123 contrôles ; régression : 58 suites sur 59 sans échec (4 251 contrôles sur 4 252) ; seul `election-audit` S7 échoue (décision métier en attente).
+
+## 2026-11-28 (après-midi) — Bannière « consultation seule », recettes de l'accueil
+
+- Bannière « Copropriété suspendue — consultation seule » pour tous les rôles ; `/auth/me` renvoie le statut effectif (société de syndic suspendue comprise).
+- Accueil : la tuile « Recettes » lit les recettes du journal (elle affichait 0 MAD).
+- Dépôt Git réparé par `git fetch --refetch origin`.
+- `emulator-pass3` : 127 contrôles ; régression 58/59 (4 257/4 258).
+
+## 2026-11-28 (fin d'après-midi) — Copropriétaire et locataire en arabe
+
+- Formulaire de réclamation : règle complète dans les 4 langues, lot unique présélectionné.
+- Charges : le total « En attente » devient « À échoir » (il ne compte pas les paiements déclarés).
+- `emulator-pass3` : 130 contrôles ; régression : election-audit S7 et un contrôle de temps instable de password-reset (33/33 au nouveau passage).
+
+## 2026-11-28 (soir) — Super administrateur : abonnements, statut des copropriétés
+
+- Abonnements : modification validée (renouvellement oui/non, note en texte) ; réactiver une période terminée est refusé au lieu d'un faux succès.
+- Bandeau « consultation seule » d'abonnement pour tous les rôles (renouvellement réservé au syndic).
+- Écran Abonnements : dates dans la langue du lecteur, action identique au statut masquée.
+- Statut de copropriété : messages de transition sans statut brut, traduits ; notification « document généré » avec catégorie traduite.
+- `emulator-pass3` : 136 contrôles ; régression 58/59 (election-audit S7).
+
+## 2026-11-29 — Administrateur de société de syndic
+
+- Portefeuille : chiffres recoupés en base ; lignes au format « libellé : nombre » ; libellés arabe et espagnol complétés (motif, retrait d'accès, équipe).
+- Statuts, affectations, retrait d'accès (session coupée aussitôt), bascule de copropriété et création : vérifiés.
+- `emulator-pass3` : 139 contrôles ; régression 58/59 (election-audit S7).
+
+## 2026-11-29 — Prestataires et contrats
+
+- Modification d'un prestataire ou d'un contrat validée comme la création (dates, montants, statut, documents) ; renouvellement : date réelle, pas de second renouvellement.
+- Nouveau contrat : choix de l'immeuble au lieu d'un identifiant ; PDF joint sur Android (la copie en cache était refusée dans Expo Go) et échec affiché.
+- Libellés corrigés (contrats actifs, statut, type, montant mensuel, date).
+- `emulator-pass3` : 147 contrôles ; régression 58/59 (election-audit S7).
+
+## 2026-11-29 (midi) — Envois de fichiers, factures, profil
+
+- Preuve de paiement en PDF : elle échouait sur Android (même cause que les contrats) ; corrigé, message d'erreur traduit.
+- Trésorerie : annulation d'une dépense avec motif ; libellé « Sécurité ».
+- Devis et factures : justificatif PDF ouvrable, image avec jeton ; chemin de stockage enregistré au lieu de l'adresse de l'API ; total « en attente » juste ; annulation d'un brouillon ; consigne 50 Mo et PDF.
+- Messagerie : nom du document visible. Bibliothèque : unités de taille traduites.
+- Fiches du bas d'écran ancrées en bas (mode « layout ») ; libellés arabes courts sur une ligne (Android).
+- Profil : date « membre depuis » traduite ; photo retirable (API `avatar: null`).
+- Contrats expirés : plus de résiliation (API 409, bouton masqué) ; « date de fin ».
+- Travaux : rapport, photos et facture consultables avant validation ; montants « د.م. » en arabe ; photos de candidats et logo via jeton ; AG : « بعد n يوم », titre du détail entier.
+- Transparence : note lisible, boutons voter/contester réservés aux copropriétaires ; balayage de 32 écrans sans texte brut.
+- `emulator-pass3` : 176 contrôles ; régression 58/59, 4 305/4 306 (election-audit S7).
+
+## 2026-12-05 — Transparence, marché, reçus, sinistres, idées, locataire
+
+- Sinistres et idées : création validée côté serveur (types, dates, montants, photos), messages traduits ; l'écran affiche la raison d'un refus.
+- Reçus de paiement ouverts dans le lecteur PDF intégré (page blanche dans le navigateur).
+- Transparence : avis déjà donné marqué, refus expliqué ; fonds de réserve : seuil borné.
+- Arabe : « د.م. » sur la boutique, le bail et la transparence ; titres « مشترياتي » / « طلبات الدعم » ; bail du locataire lisible.
+- « MAD » remplacé par « د.م. » en arabe sur 14 autres écrans ; relevés et recouvrement au format de la langue.
+- Alerte fonds de réserve traduite et une seule par résidence ; formulaire de sinistre aligné sur le serveur.
+- `emulator-pass3` : 197 contrôles ; régression 58/59, 4 324/4 325 (election-audit S7).
+
+## 2026-12-06 — Audit de préparation à la production
+
+- Rapports créés : `production-readiness-audit`, `business-decisions-required` (18 décisions, dont 5 bloquantes), `security-audit`, `performance-audit`, `production-deployment-checklist`, `production-testing-results`.
+- Verdict : non prêt pour la production (iOS, téléphone réel, paiement et e-mail réels, environnement de production, 4 points bloquants de `release-check`).
+- `/readyz` : sonde qui vérifie la base (`/healthz` disait « ok » base arrêtée).
+- Partenaires : migration additive 0022 (`partners.status`, appliquée à `syndycat_test` seulement) ; statut à la création ; identifiant du serveur repris.
+- Sécurité : override `qs` 6.17.1 ; 8 accès croisés par identifiant refusés ; 20 déclarations et 20 validations simultanées : un seul paiement, une seule écriture.
+- Performance : jeton vérifié une fois par requête, clé HMAC construite une fois (−6 % de calcul par requête).
+- Arabe et thème sombre : libellé du tableau de bord financier traduit ; fond de la fenêtre native aux couleurs du thème.
+- `emulator-pass3` : 205 contrôles ; `auth-security` 44/44 ; régression 58/59, 4 360/4 361 (election-audit S7).
+
+## 2026-12-06 (après-midi) — Espagnol, journal d'activité, Metro
+
+- Balayage de l'espagnol sur 102 écrans : un seul défaut hors données saisies ; textes juridiques volontairement en français avec avis traduit.
+- Journal d'activité : codes traduits (`lib/auditLabels.ts`, fr/en/ar/es), catégories finance et gouvernance, heure relative juste (Intl.RelativeTimeFormat absent de Hermes, règle `native-rules` ajoutée).
+- Alerte de fonds de réserve : montants formatés selon la langue.
+- Metro : API et `scripts` exclus de la surveillance des fichiers (0,12 → 0,01 cœur pendant les écritures).
+- `emulator-pass3` : 211 contrôles ; régression 58/59, 4 366/4 367 (election-audit S7).
+
+## 2026-12-06 (fin d'après-midi) — Thème sombre, documents, unités
+
+- Thème sombre revu sur 18 écrans : aucun défaut de contraste.
+- Documents : écran vide expliqué (documents générés et non envois) et bouton vers la bibliothèque.
+- « MAD » remplacé par l'unité de la langue sur le budget prévisionnel et la modération du marché.
+- `emulator-pass3` : 213 contrôles.
+
+## 2026-12-06 (soir) — Super administrateur, balayage affiné de l'arabe
+
+- Super admin : cartes du tableau national, catégorie du marché, consigne des CGU et champ de l'éditeur de modèles traduits ; « د.م. » vérifié sur la modération du marché.
+- Arabe : unité « د.م. » sur le portefeuille, libellé du registre des paiements traduit à l'affichage.
+- Décisions ajoutées : 19 (répertoire juridique de droit du travail, écran sans lien) et 20 (fonctionnalités des formules en une seule langue).
+- `emulator-pass3` : 219 contrôles.
+
+## 2026-12-06 (fin de soirée) — Anglais et copropriétaire
+
+- Balayage affiné de l'anglais (syndic) et de l'arabe (copropriétaire) sur 102 écrans chacun : un seul défaut (« Revenue (MAD): … MAD », unité répétée), corrigé.
+- Journal d'audit : message d'accès refusé traduit.
+- `emulator-pass3` : 221 contrôles.
+
+## 2026-12-06 (nuit) — Détails du journal d'audit
+
+- 21 formes fréquentes des détails d'audit traduites à l'affichage (`lib/auditDetails.ts`) ; entités du journal complétées par la liste partagée.
+- Tests de comportement des traductions à l'affichage ; `emulator-pass3` : 227 contrôles.

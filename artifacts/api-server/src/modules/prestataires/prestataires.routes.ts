@@ -22,7 +22,7 @@ import { getUserBuildingIds, assertUserCanAccessBuilding } from "../../lib/scope
 import { serverAuditLog } from "../../lib/audit.js";
 import { localToday } from "../../lib/charge-time.js";
 
-import { optionalIsoDateSchema } from "../../lib/dateSchemas.js";
+import { isoDateSchema, optionalIsoDateSchema } from "../../lib/dateSchemas.js";
 const router = Router();
 
 // ─── Prestataires ───────────────────────────────────────────────────────────
@@ -361,6 +361,23 @@ const createPrestataireSchema = z.object({
     .min(1, "Un document (image ou PDF) justifiant le besoin est obligatoire"),
 });
 
+const updatePrestataireSchema = z
+  .object({
+    name: z.string().trim().min(1, "Le nom du prestataire est obligatoire").max(200),
+    type: z.string().trim().min(1, "Le type de prestataire est obligatoire").max(60),
+    contactName: z.string().trim().max(200),
+    phone: z.string().trim().max(30),
+    email: z.string().trim().email("Adresse e-mail invalide").or(z.literal("")),
+    address: z.string().trim().max(300),
+    ice: z.string().trim().max(30),
+    rc: z.string().trim().max(30),
+    status: z.enum(["active", "inactive", "suspended"], { message: "Statut de prestataire inconnu" }),
+    notes: z.string().max(2000),
+    documentUrl: z.string().min(1, "Le document justificatif du prestataire ne peut pas être retiré"),
+  })
+  .partial()
+  .strict("Champ inconnu ou non modifiable");
+
 // POST /prestataires
 router.post("/prestataires", requireAuth, requireAdmin, async (req, res) => {
   const parsed = createPrestataireSchema.safeParse(req.body);
@@ -491,22 +508,15 @@ router.put("/prestataires/:id", requireAuth, requireAdmin, async (req, res) => {
     const existing = await findAdminScopedPrestataire(req, res);
     if (!existing) return;
 
-    const allowed = [
-      "name",
-      "type",
-      "contactName",
-      "phone",
-      "email",
-      "address",
-      "ice",
-      "rc",
-      "status",
-      "notes",
-      "documentUrl",
-    ];
-    const updates: Record<string, any> = {};
-    for (const k of allowed) {
-      if (req.body[k] !== undefined) updates[k] = req.body[k];
+    // The body was copied as is: empty name, unknown status, invalid email,
+    // removed supporting document, an object stored as "[object Object]".
+    const parsedUpdate = updatePrestataireSchema.safeParse(req.body ?? {});
+    if (!parsedUpdate.success) {
+      return void res.status(400).json({ error: parsedUpdate.error.issues[0]?.message ?? "Données invalides", code: "INVALID_PRESTATAIRE" });
+    }
+    const updates: Record<string, any> = { ...parsedUpdate.data };
+    if (Object.keys(updates).length === 0) {
+      return void res.status(400).json({ error: "Aucune modification fournie", code: "INVALID_PRESTATAIRE" });
     }
 
     const [updated] = await db
@@ -834,6 +844,25 @@ const createContractSchema = z.object({
   notes: z.string().max(2000).optional(),
 });
 
+const CONTRACT_DATES_MESSAGE = "La date de fin du contrat doit suivre sa date de début.";
+function endsBeforeStart(start?: string | null, end?: string | null): boolean {
+  return !!start && !!end && String(end).slice(0, 10) < String(start).slice(0, 10);
+}
+
+const updateContractSchema = z
+  .object({
+    title: z.string().trim().min(1, "Le titre du contrat est obligatoire").max(200),
+    startDate: optionalIsoDateSchema,
+    endDate: optionalIsoDateSchema,
+    monthlyAmount: z.number().positive("Le montant doit être positif"),
+    annualAmount: z.number().positive("Le montant doit être positif"),
+    autoRenew: z.boolean({ message: "Reconduction : oui ou non" }),
+    documentUrl: z.string().min(1, "Le PDF du contrat ne peut pas être retiré"),
+    notes: z.string().max(2000),
+  })
+  .partial()
+  .strict("Champ inconnu ou non modifiable");
+
 // POST /contrats — the contract PDF is mandatory
 router.post("/contrats", requireAuth, requireAdmin, async (req, res) => {
   const parsed = createContractSchema.safeParse(req.body);
@@ -841,6 +870,9 @@ router.post("/contrats", requireAuth, requireAdmin, async (req, res) => {
     return void res
       .status(400)
       .json({ error: parsed.error.issues[0]?.message ?? "Données invalides" });
+  }
+  if (endsBeforeStart(parsed.data.startDate, parsed.data.endDate)) {
+    return void res.status(400).json({ error: CONTRACT_DATES_MESSAGE, code: "CONTRACT_DATES" });
   }
   try {
     const user = (req as any).user;
@@ -957,19 +989,18 @@ router.put("/contrats/:id", requireAuth, requireAdmin, async (req, res) => {
       return void res.status(403).json({ error: "Accès refusé" });
     }
 
-    const allowed = [
-      "title",
-      "startDate",
-      "endDate",
-      "monthlyAmount",
-      "annualAmount",
-      "autoRenew",
-      "documentUrl",
-      "notes",
-    ];
-    const updates: Record<string, any> = {};
-    for (const k of allowed) {
-      if (req.body[k] !== undefined) updates[k] = req.body[k];
+    // Same rules as the creation: an end before the start, a negative amount,
+    // "pas une date" or a removed contract PDF were all saved.
+    const parsedUpdate = updateContractSchema.safeParse(req.body ?? {});
+    if (!parsedUpdate.success) {
+      return void res.status(400).json({ error: parsedUpdate.error.issues[0]?.message ?? "Données invalides", code: "INVALID_CONTRACT" });
+    }
+    const updates: Record<string, any> = Object.fromEntries(Object.entries(parsedUpdate.data).filter(([, v]) => v !== undefined));
+    if (Object.keys(updates).length === 0) {
+      return void res.status(400).json({ error: "Aucune modification fournie", code: "INVALID_CONTRACT" });
+    }
+    if (endsBeforeStart(updates.startDate ?? existing.startDate, updates.endDate ?? existing.endDate)) {
+      return void res.status(400).json({ error: CONTRACT_DATES_MESSAGE, code: "CONTRACT_DATES" });
     }
 
     const [updated] = await db
@@ -993,7 +1024,7 @@ router.put("/contrats/:id", requireAuth, requireAdmin, async (req, res) => {
 
 // POST /contrats/:id/renew — extends the contract, optionally with a new end date / PDF
 const renewSchema = z.object({
-  endDate: z.string().min(1, "La nouvelle date de fin est obligatoire"),
+  endDate: isoDateSchema,
   documentUrl: z.string().optional(),
   monthlyAmount: z.number().positive().optional(),
   annualAmount: z.number().positive().optional(),
@@ -1024,6 +1055,13 @@ router.post(
       }
 
       const { endDate, documentUrl, monthlyAmount, annualAmount } = parsed.data;
+      // Renewing twice created two successor contracts for the same period.
+      if (existing.status === "renewed") {
+        return void res.status(409).json({ error: "Ce contrat a déjà été renouvelé : renouvelez le nouveau contrat.", code: "CONTRACT_ALREADY_RENEWED" });
+      }
+      if (endsBeforeStart(existing.endDate ?? localToday(), endDate) || endDate === (existing.endDate ?? "")) {
+        return void res.status(400).json({ error: "La nouvelle date de fin doit suivre la fin du contrat actuel.", code: "CONTRACT_DATES" });
+      }
 
       const [renewed] = await db
         .insert(contratsPrestatairesTable)
@@ -1191,6 +1229,11 @@ router.post(
         await assertUserCanAccessBuilding(user, existing.buildingId);
       } catch {
         return void res.status(403).json({ error: "Accès refusé" });
+      }
+
+      // An ended contract (expired or already terminated) was terminated again, rewriting its end.
+      if (existing.status === "terminated" || existing.status === "expired") {
+        return void res.status(409).json({ error: "Ce contrat est déjà terminé : il ne peut plus être résilié.", code: "CONTRACT_ALREADY_ENDED" });
       }
 
       const [updated] = await db

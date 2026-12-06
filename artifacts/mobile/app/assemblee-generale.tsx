@@ -87,6 +87,8 @@ interface AG {
   adoptedResolutions: number;
   rejectedResolutions: number;
   resolutions: AGResolution[];
+  /** Sum of the condominium's lot shares (detail route only). */
+  totalTantiemes?: number;
 }
 
 // L'Assemblée Générale est un droit de gouvernance des copropriétaires (Loi 18-00) ;
@@ -159,8 +161,10 @@ function AssembleeGeneraleScreenInner() {
     tantiemesFor: "",
     tantiemesAgainst: "",
     tantiemesAbstain: "0",
-    totalTantiemes: "1000",
+    totalTantiemes: "",
   });
+  // Shown inside the vote sheet: a toast would sit behind the modal.
+  const [voteError, setVoteError] = useState("");
 
   // Derived labels — defined inside the component so they pick up t()
   const typeLabel = (key: string): string =>
@@ -289,8 +293,22 @@ function AssembleeGeneraleScreenInner() {
     }
   };
 
-  const handleCreate = async () => {
+  const handleCreate = () => {
     if (!form.title.trim() || !form.date.trim()) return;
+    const now = new Date();
+    const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    // A past date is allowed (recording an assembly already held) but asked.
+    if (form.date.trim() < todayYmd) {
+      Alert.alert(t("meetingPastDateTitle"), t("meetingPastDateMessage"), [
+        { text: t("cancel"), style: "cancel" },
+        { text: t("meetingSaveAnyway"), onPress: () => void createAG() },
+      ]);
+      return;
+    }
+    void createAG();
+  };
+
+  const createAG = async () => {
     try {
       setSubmitting(true);
       await apiRequest(
@@ -322,11 +340,11 @@ function AssembleeGeneraleScreenInner() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast({ type: "success", message: t("agCreateSuccess") });
       load(true);
-    } catch {
+    } catch (e: any) {
       showToast({
         type: "error",
         title: t("error"),
-        message: t("agCreateError"),
+        message: e?.message || t("agCreateError"),
       });
     } finally {
       setSubmitting(false);
@@ -357,11 +375,11 @@ function AssembleeGeneraleScreenInner() {
               );
               load(true);
               setSelected(null);
-            } catch {
+            } catch (e: any) {
               showToast({
                 type: "error",
                 title: t("error"),
-                message: t("agStatusError"),
+                message: e?.message || t("agStatusError"),
               });
             }
           },
@@ -409,6 +427,16 @@ function AssembleeGeneraleScreenInner() {
 
   const handleVote = async () => {
     if (!showVoteModal || !selected) return;
+    const sum =
+      (parseInt(voteForm.tantiemesFor) || 0) +
+      (parseInt(voteForm.tantiemesAgainst) || 0) +
+      (parseInt(voteForm.tantiemesAbstain) || 0);
+    const total = parseInt(voteForm.totalTantiemes) || 0;
+    if (total > 0 && sum > total) {
+      setVoteError(t("agVotesExceedTotal").replace("{sum}", String(sum)).replace("{total}", String(total)));
+      return;
+    }
+    setVoteError("");
     try {
       setSubmitting(true);
       const result = await apiRequest(
@@ -418,7 +446,6 @@ function AssembleeGeneraleScreenInner() {
           tantiemesFor: parseInt(voteForm.tantiemesFor) || 0,
           tantiemesAgainst: parseInt(voteForm.tantiemesAgainst) || 0,
           tantiemesAbstain: parseInt(voteForm.tantiemesAbstain) || 0,
-          totalTantiemes: parseInt(voteForm.totalTantiemes) || 1000,
         },
         token,
       );
@@ -437,12 +464,8 @@ function AssembleeGeneraleScreenInner() {
       );
       setSelected(refreshed.data);
       load(true);
-    } catch {
-      showToast({
-        type: "error",
-        title: t("error"),
-        message: t("agVoteError"),
-      });
+    } catch (e: any) {
+      setVoteError(e?.message || t("agVoteError"));
     } finally {
       setSubmitting(false);
     }
@@ -469,7 +492,14 @@ function AssembleeGeneraleScreenInner() {
     return Math.ceil(diff / 86400000);
   };
 
-  const prochaine = ags.find((a) => a.status === "scheduled");
+  // The nearest scheduled assembly still to come (the list is newest first).
+  const todayYmd = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+  const prochaine = ags
+    .filter((a) => a.status === "scheduled" && (a.date ?? "").slice(0, 10) >= todayYmd)
+    .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""))[0];
   const displayed =
     filterStatus === "all" ? ags : ags.filter((a) => a.status === filterStatus);
 
@@ -484,7 +514,7 @@ function AssembleeGeneraleScreenInner() {
     <View style={[s.root, { backgroundColor: colors.background }]}>
       <StatisticsHeader
         title={t("assemblee")}
-        subtitle={`${ags.length} ${t("assemblee").toLowerCase()}`}
+        subtitle={t(ags.length > 1 ? "agCountPlural" : "agCountSingular").replace("{n}", String(ags.length))}
          color="#5A4AD6"
         stats={[
           {
@@ -547,7 +577,7 @@ function AssembleeGeneraleScreenInner() {
                 : t("agDateTBD")}
               {prochaine.time ? ` ${t("at")} ${prochaine.time}` : ""}
               {daysUntil(prochaine.date) !== null
-                ? ` — J-${daysUntil(prochaine.date)}`
+                ? ` — ${t("agDaysLeft").replace("{n}", String(daysUntil(prochaine.date)))}`
                 : ""}
             </Text>
           </View>
@@ -1106,9 +1136,25 @@ function AssembleeGeneraleScreenInner() {
                                     tantiemesAbstain: String(
                                       res.tantiemesAbstain,
                                     ),
-                                    totalTantiemes: "1000",
+                                    totalTantiemes:
+                                      selected?.totalTantiemes != null
+                                        ? String(selected.totalTantiemes)
+                                        : "",
                                   });
+                                  setVoteError("");
                                   setShowVoteModal(res);
+                                  // The base is the condominium's real total,
+                                  // read from the detail route (not typed).
+                                  if (selected?.totalTantiemes == null && selected) {
+                                    apiRequest(`/ag-meetings/${selected.id}`, "GET", undefined, token)
+                                      .then((d: any) =>
+                                        setVoteForm((p) => ({
+                                          ...p,
+                                          totalTantiemes: String(d?.data?.totalTantiemes ?? ""),
+                                        })),
+                                      )
+                                      .catch(() => {});
+                                  }
                                   Haptics.impactAsync(
                                     Haptics.ImpactFeedbackStyle.Light,
                                   );
@@ -1673,6 +1719,7 @@ function AssembleeGeneraleScreenInner() {
                     },
                   ]}
                   value={voteForm[field.key]}
+                  editable={field.key !== "totalTantiemes"}
                   onChangeText={(v) =>
                     setVoteForm((p) => ({ ...p, [field.key]: v }))
                   }
@@ -1696,6 +1743,9 @@ function AssembleeGeneraleScreenInner() {
                   {majorityLabel(showVoteModal.requiredMajority)}
                 </Text>
               </View>
+            )}
+            {!!voteError && (
+              <Text style={{ color: colors.danger, fontSize: 14 }}>{voteError}</Text>
             )}
 
             <TouchableOpacity
@@ -1892,11 +1942,12 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // No flex: 1 here: inside a column it took the height and cut the title in half.
   modalTitle: {
     fontSize: 17,
     fontFamily: "Inter_700Bold",
     color: "#fff",
-    flex: 1,
+    flexShrink: 1,
   },
   modalSub: {
     fontSize: 12,

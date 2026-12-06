@@ -23,6 +23,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import FilterTabs from "@/components/FilterTabs";
 import { ErrorState, LoadingState } from "@/components/DataState";
 import { statistics, type PlatformStats } from "@/features/statistics/api";
+import { currencyUnit } from "@/lib/currency";
 
 type Tab = "global" | "syndicats" | "finance" | "marketplace";
 
@@ -747,7 +748,7 @@ export default function StatistiquesScreen() {
           ? "es-ES"
           : "fr-MA";
   const formatMad = (amount: number) =>
-    `${Number(amount || 0).toLocaleString(locale, { maximumFractionDigits: 2 })} MAD`;
+    `${Number(amount || 0).toLocaleString(locale, { maximumFractionDigits: 2 })} ${currencyUnit(lang)}`;
 
   if (!allowed) return null;
 
@@ -1514,7 +1515,7 @@ MIZAN` });
                       <Text
                         style={[styles.topPrice, { color: colors.foreground }]}
                       >
-                        {p.price} MAD
+                        {p.price} {currencyUnit(lang)}
                       </Text>
                     </View>
                   ))

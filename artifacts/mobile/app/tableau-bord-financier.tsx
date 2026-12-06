@@ -18,6 +18,7 @@ import { useColors } from "@/hooks/useColors";
 import ScreenHeader from "@/components/ScreenHeader";
 import { crossPlatformShadow } from "@/lib/shadow";
 import { ErrorState, LoadingState } from "@/components/DataState";
+import { currencyUnit } from "@/lib/currency";
 
 type Colors = ReturnType<typeof useColors>;
 
@@ -26,6 +27,12 @@ type Colors = ReturnType<typeof useColors>;
 const CHART_HEIGHT = 140;
 
 // ─── Translations ─────────────────────────────────────────────────────────────
+// Same keys as the charges screen (translations.ts).
+const TYPE_KEYS: Record<string, string> = {
+  fonds_reserve: "typeFondsReserve",
+  appel_special: "typeAppelSpecial",
+};
+
 const STRINGS = {
   review: { fr: "Examiner", en: "Review", ar: "مراجعة", es: "Revisar" },
   loading: {
@@ -183,6 +190,12 @@ const STRINGS = {
     en: "rate",
     ar: "معدل",
     es: "tasa",
+  },
+  callForFundsItem: {
+    fr: "Appel de fonds",
+    en: "Call for funds",
+    ar: "طلب المساهمة",
+    es: "Llamada a fondos",
   },
   callsForFunds: {
     fr: "Appels de fonds",
@@ -556,6 +569,7 @@ interface PendingItem {
   memberId: string;
   memberName: string;
   label: string;
+  type?: string | null;
   period: string;
   amount: number;
   dueDate: string | null;
@@ -649,13 +663,13 @@ function fmtMAD(n: number, lang: LangCode): string {
     return new Intl.NumberFormat(getLocale(lang), {
       style: "currency",
       currency: "MAD",
-      currencyDisplay: "code",
+      currencyDisplay: lang === "ar" ? "symbol" : "code",
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(n);
   } catch {
     // Absolute fallback — manual thousands grouping
-    return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " MAD";
+    return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " " + currencyUnit(lang);
   }
 }
 
@@ -943,8 +957,13 @@ function PendingActionsPanel({
   colors: Colors;
   styles: ReturnType<typeof createStyles>;
 }) {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   if (items.length === 0) return null;
+  // Label in the reader's language (the server label is French): « طلب المساهمة 2025-Q4 », plus the type when it is not current charges.
+  const itemLabel = (item: PendingItem) => {
+    const typeKey = item.type && item.type !== "charges_courantes" ? TYPE_KEYS[item.type] : undefined;
+    return `${STRINGS.callForFundsItem[lang]} ${item.period}${typeKey ? ` (${t(typeKey)})` : ""}`;
+  };
   return (
     <View style={styles.card}>
       <View style={styles.pendingHeaderRow}>
@@ -958,7 +977,7 @@ function PendingActionsPanel({
             <View style={styles.pendingInfo}>
               <Text style={styles.pendingName}>{item.memberName}</Text>
               <Text style={styles.pendingLabel}>
-                {item.label} · {fmtMAD(item.amount, lang)}
+                {itemLabel(item)} · {fmtMAD(item.amount, lang)}
               </Text>
               <View
                 style={[

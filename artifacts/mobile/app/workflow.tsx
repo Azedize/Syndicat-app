@@ -319,6 +319,8 @@ export default function WorkflowScreen() {
           )}
         </View>
 
+        {/* Without access, counters and filters at 0 next to « accès réservé » contradicted each other. */}
+        {isAdmin && (
         <View style={[styles.statsRow, isMobile && styles.statsRowCompact]}>
           {[
             { label: STRINGS.statTotal[lang], value: counts.all, color: "#fff" },
@@ -338,9 +340,11 @@ export default function WorkflowScreen() {
             </View>
           ))}
         </View>
+        )}
       </View>
 
       {/* Tabs */}
+      {isAdmin && (
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -362,6 +366,7 @@ export default function WorkflowScreen() {
           </TouchableOpacity>
         ))}
       </ScrollView>
+      )}
 
       {!isAdmin ? (
         <EmptyState icon="lock" title={STRINGS.headerTitle[lang]} description={tr("accessRestricted")} />

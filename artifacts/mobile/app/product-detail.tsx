@@ -34,6 +34,7 @@ import { useFileTicket } from "@/hooks/useFileTicket";
 import { listingImages, resolveMediaUrl } from "@/lib/media";
 import { categoryIcon, categoryLabelKey, conditionLabelKey } from "@/features/marketplace/catalog";
 import { useWindowDimensions } from "react-native";
+import { currencyUnit } from "@/lib/currency";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -501,7 +502,7 @@ export default function ProductDetailScreen() {
   const locale = lang === "fr" ? "fr-FR" : lang === "en" ? "en-US" : lang === "ar" ? "ar-MA" : "es-ES";
   const parsedImages: string[] = (() => { try { return JSON.parse(product.imageUrls ?? "[]"); } catch { return []; } })();
   const parsedContactPrefs: string[] = (() => { try { return JSON.parse(product.contactPreferences ?? '["chat"]'); } catch { return ["chat"]; } })();
-  const price = formatMAD(product.price, locale) + " MAD";
+  const price = `${formatMAD(product.price, locale)} ${currencyUnit(lang)}`;
   const statusColor = STATUS_COLORS[product.status] ?? colors.mutedForeground;
   const statusLabel = t(STATUS_KEYS[product.status] ?? product.status);
 
@@ -590,7 +591,7 @@ export default function ProductDetailScreen() {
           <View style={pd.priceRow}>
             <Text style={[pd.price, { color: colors.foreground }]}>{price}</Text>
             {product.originalPrice && Number(product.originalPrice) > Number(product.price) ? (
-              <Text style={[pd.oldPrice, { color: colors.textMuted }]}>{formatMAD(product.originalPrice, locale)} MAD</Text>
+              <Text style={[pd.oldPrice, { color: colors.textMuted }]}>{formatMAD(product.originalPrice, locale)} {currencyUnit(lang)}</Text>
             ) : null}
             {product.negotiable ? (
               <View style={[pd.pill, { backgroundColor: colors.primarySoft }]}>
@@ -747,7 +748,7 @@ export default function ProductDetailScreen() {
               <View style={{ marginTop: 12, gap: 8 }}>
                 <Text style={[styles.sectionTitle, { color: colors.foreground, fontSize: 13 }]}>{t("productPendingPromotion")}</Text>
                 <Text style={{ fontSize: 12, color: colors.mutedForeground }}>
-                  {t("productPromotionType")}: {pendingPromo.type} · {t("productPromotionAmount")}: {formatMAD(pendingPromo.amount, locale)} MAD · {t("productPromotionPayment")}: {pendingPromo.paymentMethod ?? "—"}
+                  {t("productPromotionType")}: {pendingPromo.type} · {t("productPromotionAmount")}: {formatMAD(pendingPromo.amount, locale)} {currencyUnit(lang)} · {t("productPromotionPayment")}: {pendingPromo.paymentMethod ?? "—"}
                 </Text>
                 {pendingPromo.proofUrl
                   ? <Text style={{ fontSize: 12, color: colors.success }}>{t("productProofProvided")}</Text>

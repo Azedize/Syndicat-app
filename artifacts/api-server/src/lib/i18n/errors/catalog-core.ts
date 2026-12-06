@@ -88,8 +88,38 @@ export const CORE_ERRORS: ErrorEntries = {
   "La supervision et un syndicat cible sont requis pour cette opération.": ["SUPERVISION_REQUIRED", "Supervision mode and a target condominium are required for this operation.", "وضع الإشراف وملكية مشتركة مستهدفة مطلوبان لهذه العملية."],
   "Les Super Admins doivent activer le mode supervision pour accéder aux opérations d'un syndicat.": ["SUPERVISION_REQUIRED", "Platform administrators must turn on supervision mode to access a condominium's operations.", "يجب على مسؤولي المنصة تفعيل وضع الإشراف للوصول إلى عمليات ملكية مشتركة."],
 
+  "Requête trop volumineuse.": ["PAYLOAD_TOO_LARGE", "Request too large.", "الطلب كبير جدًا."],
+  "Corps de requête JSON invalide.": ["INVALID_JSON", "Invalid JSON request body.", "محتوى طلب JSON غير صالح."],
+  "Requête invalide.": ["BAD_REQUEST", "Invalid request.", "طلب غير صالح."],
+
+  // ── General assembly votes ──
+  "Cette assemblée est annulée : aucun vote ne peut y être enregistré.": ["AG_CANCELLED", "This general assembly is cancelled: no vote can be recorded.", "هذا الجمع العام ملغى: لا يمكن تسجيل أي تصويت."],
+  "Aucun tantième n'est enregistré sur les lots : renseignez-les avant de saisir les votes.": ["AG_NO_TANTIEMES", "No shares are recorded on the units: enter them before recording votes.", "لا توجد حصص مسجلة على الوحدات: أدخلها قبل تسجيل الأصوات."],
+
+  // ── Claims ──
+  "La date d'intervention est déjà passée : choisissez une date à venir.": ["SCHEDULE_IN_PAST", "The intervention date has already passed: choose a future date.", "تاريخ التدخل قد مضى: اختر تاريخًا قادمًا."],
+  "Champ inconnu ou non modifiable": ["UNKNOWN_FIELD", "Unknown or non-editable field.", "حقل غير معروف أو غير قابل للتعديل."],
+  "Le nom du prestataire est obligatoire": ["INVALID_PRESTATAIRE", "The provider name is required.", "اسم مقدم الخدمة إلزامي."],
+  "Le type de prestataire est obligatoire": ["INVALID_PRESTATAIRE", "The provider type is required.", "نوع مقدم الخدمة إلزامي."],
+  "Statut de prestataire inconnu": ["INVALID_PRESTATAIRE", "Unknown provider status.", "حالة مقدم الخدمة غير معروفة."],
+  "Le document justificatif du prestataire ne peut pas être retiré": ["INVALID_PRESTATAIRE", "The provider supporting document cannot be removed.", "لا يمكن حذف الوثيقة المبررة لمقدم الخدمة."],
+  "La date de fin du contrat doit suivre sa date de début.": ["CONTRACT_DATES", "The contract end date must come after its start date.", "يجب أن يكون تاريخ انتهاء العقد بعد تاريخ بدايته."],
+  "Le titre du contrat est obligatoire": ["INVALID_CONTRACT", "The contract title is required.", "عنوان العقد إلزامي."],
+  "Le montant doit être positif": ["INVALID_CONTRACT", "The amount must be positive.", "يجب أن يكون المبلغ موجبا."],
+  "Reconduction : oui ou non": ["INVALID_CONTRACT", "Renewal: yes or no.", "التجديد التلقائي: نعم أو لا."],
+  "Le PDF du contrat ne peut pas être retiré": ["INVALID_CONTRACT", "The contract PDF cannot be removed.", "لا يمكن حذف ملف PDF الخاص بالعقد."],
+  "Ce contrat a déjà été renouvelé : renouvelez le nouveau contrat.": ["CONTRACT_ALREADY_RENEWED", "This contract has already been renewed: renew the new contract.", "تم تجديد هذا العقد مسبقا: جدّد العقد الجديد."],
+  "Ce contrat est déjà terminé : il ne peut plus être résilié.": ["CONTRACT_ALREADY_ENDED", "This contract has already ended: it can no longer be terminated.", "هذا العقد منتهٍ بالفعل: لم يعد من الممكن فسخه."],
+  "La nouvelle date de fin doit suivre la fin du contrat actuel.": ["CONTRACT_DATES", "The new end date must come after the current contract end.", "يجب أن يكون تاريخ الانتهاء الجديد بعد نهاية العقد الحالي."],
+  "La copropriété a déjà ce statut.": ["INVALID_TRANSITION", "The condominium already has this status.", "للملكية المشتركة هذه الحالة بالفعل."],
+  "Ce changement de statut n'est pas possible : une copropriété archivée le reste, et une copropriété ouverte ne revient pas en préparation.": ["INVALID_TRANSITION", "This status change is not possible: an archived condominium stays archived, and an open one does not go back to setup.", "تغيير الحالة هذا غير ممكن: الملكية المؤرشفة تبقى مؤرشفة، والمفتوحة لا تعود إلى الإعداد."],
+
+  // ── Reminders ──
+  "Aucun copropriétaire de ce lot n'a de compte MIZAN : relancez-le par courrier ou par téléphone.": ["REMINDER_NO_RECIPIENT", "No co-owner of this unit has a MIZAN account: remind them by mail or phone.", "لا يملك أي مالك لهذه الوحدة حسابًا على MIZAN: ذكّره عبر البريد أو الهاتف."],
+
   // ── Subscription ──
   "Abonnement expiré ou suspendu. Veuillez renouveler votre abonnement pour continuer.": ["SUBSCRIPTION_INACTIVE", "Subscription expired or suspended. Please renew your subscription to continue.", "الاشتراك منتهٍ أو موقوف. يُرجى تجديد اشتراكك للمتابعة."],
+  "L'abonnement de votre copropriété a expiré ou est suspendu : seul le syndic peut le renouveler. La consultation reste possible.": ["SUBSCRIPTION_INACTIVE", "Your condominium's subscription has expired or is suspended: only the property manager can renew it. You can still view your information.", "اشتراك إقامتكم منتهٍ أو موقوف: وحده السانديك يمكنه تجديده. يبقى الاطلاع ممكنًا."],
   "Vérification de l'abonnement temporairement indisponible. Réessayez.": ["SUBSCRIPTION_CHECK_UNAVAILABLE", "Subscription check temporarily unavailable. Please try again.", "التحقق من الاشتراك غير متاح مؤقتًا. أعد المحاولة."],
 
   // ── Files ──

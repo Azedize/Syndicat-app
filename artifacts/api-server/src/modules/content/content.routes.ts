@@ -1054,6 +1054,8 @@ router.post(
       startDate: isoDateSchema,
       endDate: optionalIsoDateSchema,
       description: z.string().default(""),
+      // The app creates an offer « pending » until it is activated; the field was dropped.
+      status: z.enum(["active", "pending", "expired"]).optional(),
       syndicateId: z.string().optional(),
     });
     const result = schema.safeParse(req.body);
@@ -1111,7 +1113,7 @@ router.put(
       }
       const [updated] = await db
         .update(partnersTable)
-        .set({ status: result.data.status } as any)
+        .set({ status: result.data.status })
         .where(eq(partnersTable.id, id))
         .returning();
       res.json({ data: updated });

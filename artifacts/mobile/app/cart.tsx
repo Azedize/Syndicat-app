@@ -20,6 +20,7 @@ import { useColors } from "@/hooks/useColors";
 import ScreenHeader from "@/components/ScreenHeader";
 import { useToast } from "@/context/ToastContext";
 import { marketplace } from "@/features/marketplace/api";
+import { currencyUnit } from "@/lib/currency";
 
 type CartItem = {
   id: string;
@@ -184,7 +185,7 @@ export default function CartScreen() {
                      {t("sellerLabel")}: {item.sellerName}
                   </Text>
                   <Text style={[styles.unitPrice, { color: colors.tint }]}>
-                     {Number(item.price).toLocaleString(lang === "fr" ? "fr-MA" : lang)} MAD / {t("unitLabel")}
+                     {Number(item.price).toLocaleString(lang === "fr" ? "fr-MA" : lang)} {currencyUnit(lang)} / {t("unitLabel")}
                   </Text>
                 </View>
                 <View style={styles.qtyControl}>
@@ -210,7 +211,7 @@ export default function CartScreen() {
                 </View>
                 <View style={{ alignItems: "flex-end", gap: 8 }}>
                   <Text style={[styles.itemTotal, { color: colors.foreground }]}>
-                     {(Number(item.price) * item.quantity).toLocaleString(lang === "fr" ? "fr-MA" : lang)} MAD
+                     {(Number(item.price) * item.quantity).toLocaleString(lang === "fr" ? "fr-MA" : lang)} {currencyUnit(lang)}
                   </Text>
                   <TouchableOpacity onPress={() => handleRemove(item)}>
                     <Feather name="x" size={18} color={colors.destructive} />
@@ -227,14 +228,14 @@ export default function CartScreen() {
                       {item.productName} × {item.quantity}
                     </Text>
                     <Text style={[styles.summaryValue, { color: colors.foreground }]}>
-                       {(Number(item.price) * item.quantity).toLocaleString(lang === "fr" ? "fr-MA" : lang)} MAD
+                       {(Number(item.price) * item.quantity).toLocaleString(lang === "fr" ? "fr-MA" : lang)} {currencyUnit(lang)}
                     </Text>
                   </View>
                 ))}
                 <View style={[styles.summaryDivider, { backgroundColor: colors.border }]} />
                 <View style={styles.summaryRow}>
                    <Text style={[styles.totalLabel, { color: colors.foreground }]}>{t("cartTotal")}</Text>
-                   <Text style={[styles.totalValue, { color: colors.tint }]}>{total.toLocaleString(lang === "fr" ? "fr-MA" : lang)} MAD</Text>
+                   <Text style={[styles.totalValue, { color: colors.tint }]}>{total.toLocaleString(lang === "fr" ? "fr-MA" : lang)} {currencyUnit(lang)}</Text>
                 </View>
               </View>
             }
@@ -243,7 +244,7 @@ export default function CartScreen() {
           <View style={[styles.bottomBar, { backgroundColor: colors.card, borderTopColor: colors.border, paddingBottom: insets.bottom + 16 }]}>
             <View style={{ flex: 1 }}>
                <Text style={[styles.bottomLabel, { color: colors.mutedForeground }]}>{t("cartTotalToPay")}</Text>
-               <Text style={[styles.bottomTotal, { color: colors.tint }]}>{total.toLocaleString(lang === "fr" ? "fr-MA" : lang)} MAD</Text>
+               <Text style={[styles.bottomTotal, { color: colors.tint }]}>{total.toLocaleString(lang === "fr" ? "fr-MA" : lang)} {currencyUnit(lang)}</Text>
             </View>
             <TouchableOpacity
               style={[styles.checkoutBtn, { backgroundColor: colors.primary }]}
@@ -289,7 +290,7 @@ export default function CartScreen() {
                   <View style={[styles.orderDivider, { backgroundColor: colors.border }]} />
                   <View style={styles.orderRow}>
                      <Text style={[styles.orderTotalLabel, { color: colors.foreground }]}>{t("cartTotal")}</Text>
-                     <Text style={[styles.orderTotalValue, { color: colors.tint }]}>{total.toLocaleString(lang === "fr" ? "fr-MA" : lang)} MAD</Text>
+                     <Text style={[styles.orderTotalValue, { color: colors.tint }]}>{total.toLocaleString(lang === "fr" ? "fr-MA" : lang)} {currencyUnit(lang)}</Text>
                   </View>
                 </View>
                 <View style={[styles.payMethod, { backgroundColor: colors.background, borderColor: colors.border }]}>

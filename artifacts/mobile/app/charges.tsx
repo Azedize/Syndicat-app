@@ -41,13 +41,14 @@ import { useCallStatus } from "@/hooks/useCallStatus";
 import { ErrorState } from "@/components/DataState";
 import { ticketedUrl } from "@/services/api";
 import { ensureCameraPermission } from "@/lib/permissions";
-import { uploadFileUri } from "@/lib/upload";
+import { COPY_PICKED_FILE, uploadFileUri } from "@/lib/upload";
 
 // Charges screen — co-owners see their personal charges; treasurer/admin manage all charges.
 export default function ChargesScreen() {
   return (
     <RoleGuard
-      allow={["super_admin", "syndicate_admin", "treasurer", "member"]}
+      // Council roles are co-owners: they see and pay their own calls (the API scopes them).
+      allow={["super_admin", "syndicate_admin", "treasurer", "member", "president", "secretary", "committee_member"]}
     >
       <ChargesScreenInner />
     </RoleGuard>
@@ -339,7 +340,7 @@ function ChargesScreenInner() {
 
   const pickProofPdf = async () => {
     try {
-      const result = await DocumentPicker.getDocumentAsync({ type: "application/pdf", copyToCacheDirectory: true });
+      const result = await DocumentPicker.getDocumentAsync({ type: "application/pdf", copyToCacheDirectory: COPY_PICKED_FILE });
       const asset = result.canceled ? undefined : result.assets?.[0];
       if (!asset) return;
       setPayProof({ uri: asset.uri, name: asset.name ?? `justificatif-${Date.now()}.pdf`, type: "application/pdf" });
@@ -430,7 +431,9 @@ function ChargesScreenInner() {
       try {
         proofUrl = (await uploadFileUri(payProof.uri, payProof.name, payProof.type)).objectPath;
       } catch (e: any) {
-        showToast({ type: "error", title: t("error"), message: e?.message || t("uploadProofFailed") });
+        // The device's own file errors (« Call to function FileSystemFile.bytes has been rejected ») were shown as is.
+        const msg = String(e?.message ?? "");
+        showToast({ type: "error", title: t("error"), message: !msg || /FileSystem|permission|rejected|Network request failed/i.test(msg) ? t("uploadProofFailed") : msg });
         return;
       } finally {
         setUploadingProof(false);
@@ -532,13 +535,14 @@ function ChargesScreenInner() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <ScreenHeader title={t("chargesAppels")} subtitle={`${t("chargesCollectionRate")}: ${rate}%`} />
+      {/* « Taux de recouvrement » and « Recouvré » are the syndic's words; a co-owner settles what is due. */}
+      <ScreenHeader title={t("chargesAppels")} subtitle={isAdmin ? `${t("chargesCollectionRate")}: ${rate}%` : undefined} />
 
       <View style={[styles.summary, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <BalanceMeter
           paid={collected}
           total={total}
-          paidLabel={t("recovered")}
+          paidLabel={isAdmin ? t("recovered") : t("uiSettled")}
           remainingLabel={t("uiRemaining")}
           paidText={formatMAD(collected, lang)}
           remainingText={formatMAD(Math.max(0, total - collected), lang)}
@@ -546,7 +550,7 @@ function ChargesScreenInner() {
         />
         <View style={[styles.miniStats, { borderTopColor: colors.border }]}>
           <MiniStat label={t("totalAppele")} value={formatMAD(total, lang)} />
-          <MiniStat label={t("inProgressPayment")} value={formatMAD(pending, lang)} tone="warning" />
+          <MiniStat label={t("notYetDue")} value={formatMAD(pending, lang)} tone="warning" />
           <MiniStat label={t("latePayment")} value={formatMAD(overdue, lang)} tone={overdue > 0 ? "danger" : undefined} />
         </View>
       </View>
@@ -646,7 +650,7 @@ function ChargesScreenInner() {
                       <BalanceMeter
                         paid={appel.amountPaid}
                         total={appel.amount}
-                        paidLabel={t("recovered")}
+                        paidLabel={isAdmin ? t("recovered") : t("uiSettled")}
                         remainingLabel={t("remainingToPay")}
                         paidText={formatMAD(appel.amountPaid, lang)}
                         remainingText={formatMAD(appel.remaining, lang)}
@@ -883,9 +887,16 @@ function ChargesScreenInner() {
               value={payAmount}
               onChangeText={setPayAmount}
             />
-            <Text style={{ fontSize: 11, fontFamily: "Inter_400Regular", color: colors.mutedForeground, marginTop: -8 }}>
-              {t("declaredAmountHint")}
-            </Text>
+            {/* Said as soon as it is typed: the button only complains once a proof is attached. */}
+            {payModal && (() => {
+              const v = Number(payAmount.replace(",", "."));
+              const bad = payAmount.trim() !== "" && (!Number.isFinite(v) || v <= 0 || v > payModal.remaining || !/^\d+([.,]\d{1,2})?$/.test(payAmount.trim()));
+              return (
+                <Text style={{ fontSize: 11, fontFamily: "Inter_400Regular", color: bad ? colors.danger : colors.mutedForeground, marginTop: -8 }}>
+                  {bad ? t("invalidPaymentAmount") : t("declaredAmountHint")}
+                </Text>
+              );
+            })()}
 
             <Text
               style={[styles.fieldLabel, { color: colors.mutedForeground }]}

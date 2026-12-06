@@ -16,6 +16,9 @@ import { useData } from "@/context/DataContext";
 import { useBreakpoints } from "@/hooks/useBreakpoints";
 import { useColors } from "@/hooks/useColors";
 import { useLanguage } from "@/context/LanguageContext";
+import { currencyUnit } from "@/lib/currency";
+import { getLastLanguage } from "@/context/LanguageContext";
+import { formatDay } from "@/lib/formatDay";
 
 type FilterType = "all" | "meeting" | "election" | "cotisation";
 
@@ -87,7 +90,8 @@ export default function CalendarScreen() {
         date: c.dueDate,
         type: "cotisation" as FilterType,
         status: c.status,
-        description: `Échéance: ${c.dueDate} — ${c.amount} MAD`,
+        // Was a French sentence with a raw date in every language.
+        description: `${t("dueDateLabel")} : ${formatDay(getLastLanguage(), c.dueDate)} — ${c.amount} ${currencyUnit(getLastLanguage())}`,
         color: colors.success,
         icon: "credit-card" as const,
       })),

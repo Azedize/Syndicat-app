@@ -88,9 +88,16 @@ export async function uploadFileUri(
 
 const uploadUri = uploadFileUri;
 
+/**
+ * Android: keep the picker's content:// URI. Its copy in the cache was refused by Expo Go
+ * (« Missing 'READ' permission ») and the upload failed silently; the picker's own URI stays
+ * readable for the session. iOS needs the copy (security-scoped files).
+ */
+export const COPY_PICKED_FILE = Platform.OS !== "android";
+
 /** Prompts the user to pick a PDF document and uploads it. Returns UploadResult, or undefined on cancel. */
 export async function pickAndUploadPdf(onProgress?: UploadProgressCallback): Promise<UploadResult | undefined> {
-  const result = await DocumentPicker.getDocumentAsync({ type: "application/pdf", copyToCacheDirectory: true });
+  const result = await DocumentPicker.getDocumentAsync({ type: "application/pdf", copyToCacheDirectory: COPY_PICKED_FILE });
   if (result.canceled || !result.assets?.[0]) return undefined;
   const asset = result.assets[0];
   return uploadUri(asset.uri, asset.name ?? `document-${Date.now()}.pdf`, "application/pdf", onProgress);
@@ -98,7 +105,7 @@ export async function pickAndUploadPdf(onProgress?: UploadProgressCallback): Pro
 
 /** Prompts the user to pick any document (PDF, DOCX, XLSX, ZIP, image, etc.) and uploads it. */
 export async function pickAndUploadDocument(onProgress?: UploadProgressCallback): Promise<UploadResult | undefined> {
-  const result = await DocumentPicker.getDocumentAsync({ type: "*/*", copyToCacheDirectory: true });
+  const result = await DocumentPicker.getDocumentAsync({ type: "*/*", copyToCacheDirectory: COPY_PICKED_FILE });
   if (result.canceled || !result.assets?.[0]) return undefined;
   const asset = result.assets[0];
   const ct = asset.mimeType ?? "application/octet-stream";
@@ -107,7 +114,7 @@ export async function pickAndUploadDocument(onProgress?: UploadProgressCallback)
 
 /** Prompts the user to pick an invoice (PDF or image) and uploads it. */
 export async function pickAndUploadInvoice(onProgress?: UploadProgressCallback): Promise<UploadResult | undefined> {
-  const result = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "image/*"], copyToCacheDirectory: true });
+  const result = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "image/*"], copyToCacheDirectory: COPY_PICKED_FILE });
   if (result.canceled || !result.assets?.[0]) return undefined;
   const asset = result.assets[0];
   const ct = asset.mimeType ?? "application/pdf";
@@ -183,7 +190,7 @@ export async function pickLibraryFile(): Promise<PickedFile | undefined> {
       "text/plain",
       "text/csv",
     ],
-    copyToCacheDirectory: true,
+    copyToCacheDirectory: COPY_PICKED_FILE,
   });
   if (result.canceled || !result.assets?.[0]) return undefined;
   const a = result.assets[0];

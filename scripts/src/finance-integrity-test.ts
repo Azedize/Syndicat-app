@@ -117,6 +117,7 @@ async function main() {
     .where(eq(syndicateSubscriptionsTable.syndicateId, ATLAS));
   const startedAt = new Date();
   let createdBudgetId: string | null = null;
+  let atlasMeeting: typeof meetingsTable.$inferSelect | undefined;
 
   const proofPaths = [
     `/objects/uploads/test-proof-${Date.now()}-m1.png`,
@@ -338,7 +339,9 @@ async function main() {
     if (createdBudgetId) {
       const noAg = await api(`/budgets/${createdBudgetId}`, tokenFor(treasurerAtlas), "PUT", { status: "approved" });
       record("approval without an AG reference refused", noAg.status === 400 && noAg.json?.code === "BUDGET_APPROVAL_REQUIRES_AG", `status=${noAg.status}`);
-      const [atlasMeeting] = await db.select().from(meetingsTable).where(eq(meetingsTable.syndicateId, ATLAS)).limit(1);
+      // Only a held general assembly approves a budget (not a council or a
+      // future meeting): the suite records its own completed assembly.
+      [atlasMeeting] = await db.insert(meetingsTable).values({ syndicateId: ATLAS, title: "finance-integrity AG", date: "2025-12-15", type: "ag_ordinaire", status: "completed" }).returning();
       const [agdalMeeting] = await db.select().from(meetingsTable).where(eq(meetingsTable.syndicateId, "syn_jardins_agdal")).limit(1);
       if (agdalMeeting) {
         const foreignAg = await api(`/budgets/${createdBudgetId}`, tokenFor(treasurerAtlas), "PUT", { status: "approved", meetingId: agdalMeeting.id });
@@ -360,6 +363,7 @@ async function main() {
       await db.delete(auditLogsTable).where(eq(auditLogsTable.entityId, createdBudgetId));
       await db.delete(budgetsTable).where(eq(budgetsTable.id, createdBudgetId));
     }
+    if (atlasMeeting) await db.delete(meetingsTable).where(and(eq(meetingsTable.id, atlasMeeting.id), eq(meetingsTable.title, "finance-integrity AG")));
     // Restore mutated fixtures and remove everything the suite created.
     // Payments declared during this run, their journal entries and register
     // rows. The journal is append-only: purging test rows needs an explicit

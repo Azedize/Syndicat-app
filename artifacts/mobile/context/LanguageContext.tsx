@@ -44,6 +44,18 @@ const STORAGE_KEY = "@syndycat_language";
 let lastLanguage: LangCode = "fr";
 export const getLastLanguage = () => lastLanguage;
 
+/**
+ * Android measures Arabic text with the app font (Inter has no Arabic glyphs) but draws it with a
+ * wider fallback font: a short label then wrapped at its space inside a one-line box and lost its
+ * second word (« قيد » for « قيد الانتظار », « في » for « في انتظار »). Short labels never need to wrap,
+ * so their spaces become no-break spaces. Longer sentences keep normal wrapping.
+ */
+function keepShortArabicOnOneLine(text: string, lang: string): string {
+  if (lang !== "ar" || Platform.OS !== "android" || text.length > 24) return text;
+  const spaces = text.split(" ").length - 1;
+  return spaces > 0 && spaces <= 3 ? text.replace(/ /g, " ") : text;
+}
+
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<LangCode>("fr");
   // Display presets follow the script before any child renders.
@@ -101,7 +113,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     (key: string): string => {
       const entry = TRANSLATIONS[key];
       if (!entry) return key;
-      return entry[lang] ?? entry["fr"] ?? key;
+      return keepShortArabicOnOneLine(entry[lang] ?? entry["fr"] ?? key, lang);
     },
     [lang],
   );

@@ -10,6 +10,7 @@ import {
   passwordResetTokensTable,
   otpTokensTable,
   syndicatesTable,
+  organizationsTable,
 } from "@workspace/db/schema";
 import {
   eq,
@@ -344,13 +345,19 @@ router.get("/auth/me", requireAuth, async (req, res) => {
           .from(syndicatesTable)
           .where(eq(syndicatesTable.id, req.user!.syndicateId))
       : [];
+    const [org] = syndicate?.organizationId
+      ? await db.select({ status: organizationsTable.status }).from(organizationsTable).where(eq(organizationsTable.id, syndicate.organizationId))
+      : [];
+    const orgStatus = org?.status ?? null;
     res.json({
       data: {
         ...safeUser,
         role: req.user!.role,
         syndicateId: req.user!.syndicateId ?? null,
         syndicateName: syndicate?.name ?? null,
-        syndicateStatus: syndicate?.status ?? null,
+        // Effective lifecycle: an active condominium whose syndic company is
+        // suspended is read-only too (same rule as enforceSessionContext).
+        syndicateStatus: syndicate?.status === "active" && orgStatus === "suspended" ? "suspended" : (syndicate?.status ?? null),
         organizationId: syndicate?.organizationId ?? null,
         homeSyndicateId: safeUser.syndicateId,
         homeRole: safeUser.role,
@@ -549,6 +556,8 @@ router.put("/profile", requireAuth, async (req, res) => {
       .refine((v) => v.startsWith("/objects/") || v.startsWith("https://"), {
         message: "L'avatar doit être une image téléchargée sur le serveur",
       })
+      // null removes the photo (there was no way to take it off).
+      .nullable()
       .optional(),
   });
   const result = schema.safeParse(req.body);

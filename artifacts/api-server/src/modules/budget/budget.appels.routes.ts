@@ -43,7 +43,7 @@ import {
 import { serverAuditLog } from "../../lib/audit.js";
 import { resolveOwnerUserId, PAYABLE_STATUSES, APPEL_LEDGER_CATEGORY } from "./budget.service.js";
 import { submitPaymentSchema } from "./budget.validation.js";
-import { isSyndicateScoped, CHARGE_READ_ROLES, resolveSupervisedChargeSyndicate } from "./budget.access.js";
+import { isSyndicateScoped, CHARGE_READ_ROLES, resolveSupervisedChargeSyndicate, isPersonalChargeRole } from "./budget.access.js";
 
 const router = Router();
 
@@ -152,7 +152,7 @@ router.get("/appels-de-fonds", requireAuth, async (req, res) => {
       if (scopedSyndicateId && lot.syndicateId !== scopedSyndicateId) {
         return void res.status(403).json({ error: "Accès refusé" });
       }
-      if (user.role === "member") {
+      if (isPersonalChargeRole(user.role)) {
         await assertUserCanAccessBuilding(user, lot.buildingId);
       }
       conditions.push(eq(appelsDeFondsTable.lotId, lotId));
@@ -164,7 +164,7 @@ router.get("/appels-de-fonds", requireAuth, async (req, res) => {
     // Members see the calls issued to them, and the calls of a lot they
     // owned (any share) when the call was issued — co-owners included,
     // previous owners keep their own history.
-    if (user.role === "member") {
+    if (isPersonalChargeRole(user.role)) {
       if (!user.syndicateId) {
         return void res
           .status(403)
@@ -191,8 +191,10 @@ router.get("/appels-de-fonds", requireAuth, async (req, res) => {
         .select({
           total: sql<number>`COALESCE(SUM(${appelsDeFondsTable.amount}) FILTER (WHERE ${appelsDeFondsTable.status} <> 'cancelled'), 0)`,
           collected: sql<number>`COALESCE(SUM(${appelsDeFondsTable.amountPaid}), 0)`,
-          pending: sql<number>`COALESCE(SUM(${appelsDeFondsTable.amount} - ${appelsDeFondsTable.amountPaid}) FILTER (WHERE ${appelsDeFondsTable.status} IN ('pending', 'pending_validation', 'partially_paid', 'rejected')), 0)`,
-          overdue: sql<number>`COALESCE(SUM(${appelsDeFondsTable.amount} - ${appelsDeFondsTable.amountPaid}) FILTER (WHERE ${appelsDeFondsTable.status} = 'overdue'), 0)`,
+          // Late = what is still due after the due date (finance-metrics overdueReceivables),
+          // whatever the status: a partly paid call past its due date was counted « en attente ».
+          pending: sql<number>`COALESCE(SUM(${appelsDeFondsTable.amount} - ${appelsDeFondsTable.amountPaid}) FILTER (WHERE ${appelsDeFondsTable.status} IN ('pending', 'pending_validation', 'partially_paid', 'rejected') AND NOT (${appelsDeFondsTable.dueDate} IS NOT NULL AND ${appelsDeFondsTable.dueDate} < ${localToday()})), 0)`,
+          overdue: sql<number>`COALESCE(SUM(${appelsDeFondsTable.amount} - ${appelsDeFondsTable.amountPaid}) FILTER (WHERE ${appelsDeFondsTable.status} = 'overdue' OR (${appelsDeFondsTable.status} IN ('pending', 'pending_validation', 'partially_paid', 'rejected') AND ${appelsDeFondsTable.dueDate} IS NOT NULL AND ${appelsDeFondsTable.dueDate} < ${localToday()})), 0)`,
         })
         .from(appelsDeFondsTable)
         .where(statsWhere),
@@ -210,7 +212,7 @@ router.get("/appels-de-fonds", requireAuth, async (req, res) => {
       buildingIds.length
         ? db.select({ id: buildingsTable.id, name: buildingsTable.name }).from(buildingsTable).where(inArray(buildingsTable.id, buildingIds))
         : [],
-      ownerIds.length && user.role !== "member"
+      ownerIds.length && !isPersonalChargeRole(user.role)
         ? db.select({ id: membersTable.id, name: membersTable.name }).from(membersTable).where(inArray(membersTable.id, ownerIds))
         : [],
     ]);
@@ -251,10 +253,12 @@ router.get("/appels-de-fonds", requireAuth, async (req, res) => {
 router.put("/appels-de-fonds/:id/pay", requireAuth, async (req, res) => {
   try {
     const user = req.user!;
+    // The treasurer and the council pay their own calls (debtor check below).
     if (
       user.role !== "super_admin" &&
       user.role !== "syndicate_admin" &&
-      user.role !== "member"
+      user.role !== "treasurer" &&
+      !isPersonalChargeRole(user.role)
     ) {
       return void res.status(403).json({ error: "Accès refusé" });
     }
@@ -696,7 +700,7 @@ router.get("/appels-de-fonds/:id/payments", requireAuth, async (req, res) => {
     }
     const financeReader = ["syndicate_admin", "treasurer", "president", "committee_member"].includes(user.role);
     if (!financeReader) {
-      if (user.role !== "member" || !(await isDebtorOfCharge(user, appel.id))) {
+      if (!isPersonalChargeRole(user.role) || !(await isDebtorOfCharge(user, appel.id))) {
         return void res.status(403).json({ error: "Accès refusé" });
       }
     }
@@ -791,7 +795,7 @@ router.get("/appels-de-fonds/:id/receipt", requireAuth, async (req, res) => {
       user.role !== "super_admin" &&
       user.role !== "syndicate_admin" &&
       user.role !== "treasurer" &&
-      user.role !== "member"
+      !isPersonalChargeRole(user.role)
     ) {
       return void res.status(403).json({ error: "Accès refusé" });
     }

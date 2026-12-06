@@ -30,22 +30,15 @@ import ScreenHeader from "@/components/ScreenHeader";
 import { useToast } from "@/context/ToastContext";
 import { ErrorState, LoadingState } from "@/components/DataState";
 import { apiRequest } from "@/lib/api";
-import { getApiBaseUrl, ticketedUrl } from "@/services/api";
+import { ticketedUrl } from "@/services/api";
+import { useFileTicket } from "@/hooks/useFileTicket";
+import { resolveMediaUrl } from "@/lib/media";
 import {
   pickAndUploadPhoto,
   captureAndUploadPhoto,
   pickAndUploadDocument,
   type UploadResult,
 } from "@/lib/upload";
-
-/** Converts a storage objectPath to a full retrievable URL.
- *  objectPath = "/objects/<uuid>" → /api/storage/objects/<uuid>
- */
-function proofUrlFromResult(result: UploadResult): string {
-  const base = getApiBaseUrl();
-  // objectPath already has leading slash: "/objects/..."
-  return `${base}/storage${result.objectPath}`;
-}
 
 function formatMAD(amount: number, lang: "fr" | "en" | "ar" | "es"): string {
   const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-US" : lang === "es" ? "es-ES" : "fr-FR";
@@ -84,6 +77,20 @@ const STATUS_CONFIG: Record<string, { labelKey: string; color: string; icon: key
   cancelled: { labelKey: "invStatusCancelled", color: "#6A6680", icon: "x-circle" },
 };
 
+const UNPAID_STATUSES: string[] = ["sent", "issued", "due", "pending", "partially_paid"];
+
+/** Stored proof: an object path (/objects/…) or, for older rows, a full URL. */
+const proofObjectPath = (raw: string | undefined | null): string | null => {
+  if (!raw) return null;
+  const i = raw.indexOf("/objects/");
+  return i >= 0 ? raw.slice(i).split("?")[0] : null;
+};
+const isImagePath = (p: string) => /.(jpe?g|png|webp|heic|gif)$/i.test(p);
+
+// Short Arabic labels are measured with Inter but drawn with a wider fallback font: Android then
+// wrapped them at the space and hid the second word (« في » for « في انتظار »). No-break spaces keep one line.
+const oneLine = (label: string) => label.replace(/ /g, " ");
+
 const STATUS_FALLBACK = { labelKey: "pendingLabel", color: "#6A6680", icon: "clock" as const };
 const statusOf = (s: string) => STATUS_CONFIG[s] ?? STATUS_FALLBACK;
 
@@ -96,6 +103,7 @@ export default function InvoicesScreen() {
 }
 
 function InvoicesScreenInner() {
+  const fileTicket = useFileTicket();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { invoices, invoicesLoading, invoicesLoadError, refreshInvoices, addInvoice } = useData();
@@ -139,7 +147,8 @@ function InvoicesScreenInner() {
   );
 
   const totalRevenue = invoices.filter((i) => i.type === "facture" && i.status === "paid").reduce((s, i) => s + i.amount, 0);
-  const totalPending = invoices.filter((i) => i.type === "facture" && i.status === "sent").reduce((s, i) => s + i.amount, 0);
+  // Unpaid statuses other than overdue: legacy « pending » rows were left out (13 930 MAD shown as 0).
+  const totalPending = invoices.filter((i) => i.type === "facture" && UNPAID_STATUSES.includes(i.status)).reduce((s, i) => s + i.amount, 0);
   const totalOverdue = invoices.filter((i) => i.type === "facture" && i.status === "overdue").reduce((s, i) => s + i.amount, 0);
 
   // ─── Proof upload ─────────────────────────────────────────────────────────────
@@ -202,7 +211,8 @@ function InvoicesScreenInner() {
     }
     const amount = Number.parseFloat(addAmount.replace(",", "."));
     if (!Number.isFinite(amount) || amount <= 0) return;
-    const realProofUrl = proofUrlFromResult(proofUpload);
+    // The object path, not a URL built on this device's API address (it broke on any other environment).
+    const realProofUrl = proofUpload.objectPath;
     const input = {
       type: addType,
       recipient: addRecipient.trim(),
@@ -247,7 +257,7 @@ function InvoicesScreenInner() {
           { value: totalOverdue, label: t("invEnRetard"), color: colors.danger },
         ].map(({ value, label, color }) => (
           <View key={label} style={[styles.statBox, { backgroundColor: color + "12" }]}>
-            <Text style={[styles.statValue, { color }]}>{formatMAD(value, lang)}</Text>
+            <Text style={[styles.statValue, { color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{oneLine(formatMAD(value, lang))}</Text>
             <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>{label}</Text>
           </View>
         ))}
@@ -267,7 +277,7 @@ function InvoicesScreenInner() {
               color={tab === tv ? colors.primary : colors.mutedForeground}
             />
             <Text style={[styles.tabLabel, { color: tab === tv ? colors.primary : colors.mutedForeground }]}>
-              {tv === "factures" ? t("invTabFactures") : t("invTabDevis")}
+              {oneLine(tv === "factures" ? t("invTabFactures") : t("invTabDevis"))}
               {filteredInvoices.length > 0 && tab === tv ? ` (${filteredInvoices.length})` : ""}
             </Text>
           </TouchableOpacity>
@@ -342,7 +352,7 @@ function InvoicesScreenInner() {
                 <Text style={[styles.invAmount, { color: colors.foreground }]}>{formatMAD(inv.amount, lang)}</Text>
                 <View style={[styles.statusBadge, { backgroundColor: sc.color + "18" }]}>
                   <Feather name={sc.icon} size={10} color={sc.color} />
-                  <Text style={[styles.statusText, { color: sc.color }]}>{t(sc.labelKey)}</Text>
+                  <Text style={[styles.statusText, { color: sc.color }]}>{oneLine(t(sc.labelKey))}</Text>
                 </View>
               </View>
             </TouchableOpacity>
@@ -355,7 +365,8 @@ function InvoicesScreenInner() {
       <Modal visible={!!selectedInvoice} transparent animationType="slide" onRequestClose={() => setSelectedInvoice(null)}>
         <View style={styles.modalOverlay}>
           {selectedInvoice && (
-            <KeyboardAwareScrollViewCompat bottomOffset={24}
+            // No field in this sheet: the keyboard-aware view pinned it to the top and left a grey band below.
+            <ScrollView
               style={[styles.detailModal, { backgroundColor: colors.card }]}
               contentContainerStyle={{ padding: 24, gap: 16, paddingBottom: insets.bottom + 24 }}
               showsVerticalScrollIndicator={false}
@@ -370,7 +381,7 @@ function InvoicesScreenInner() {
                 </View>
                 <View style={[styles.statusBadge, { backgroundColor: statusOf(selectedInvoice.status).color + "18" }]}>
                   <Text style={[styles.statusText, { color: statusOf(selectedInvoice.status).color }]}>
-                    {t(statusOf(selectedInvoice.status).labelKey)}
+                    {oneLine(t(statusOf(selectedInvoice.status).labelKey))}
                   </Text>
                 </View>
                 <TouchableOpacity onPress={() => setSelectedInvoice(null)} style={{ marginStart: 12 }}>
@@ -386,7 +397,7 @@ function InvoicesScreenInner() {
                   { label: t("invDateEcheance"), value: formatDate(selectedInvoice.dueDate, lang) },
                 ].map(({ label, value }) => (
                   <View key={label} style={styles.detailRow}>
-                    <Text style={[styles.detailLabel, { color: colors.mutedForeground }]}>{label}</Text>
+                    <Text style={[styles.detailLabel, { color: colors.mutedForeground }]}>{oneLine(label)}</Text>
                     <Text style={[styles.detailValue, { color: colors.foreground }]}>{value}</Text>
                   </View>
                 ))}
@@ -414,36 +425,69 @@ function InvoicesScreenInner() {
 
               {/* Justificatif */}
               <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t("invPieceJustif")}</Text>
-              {selectedInvoice.proofUri || selectedInvoice.proofUrl ? (
-                <TouchableOpacity
-                  activeOpacity={0.9}
-                  onPress={() => {
-                    const uri = selectedInvoice.proofUri ?? selectedInvoice.proofUrl ?? null;
-                    setProofModalUri(uri);
-                  }}
-                  style={styles.proofThumbWrap}
-                >
-                  <Image
-                    source={{ uri: selectedInvoice.proofUri ?? selectedInvoice.proofUrl }}
-                    style={styles.proofThumb}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.proofThumbOverlay}>
-                    <Feather name="zoom-in" size={20} color="#fff" />
-                    <Text style={styles.proofThumbOverlayText}>{t("invAppuyerAgrandir")}</Text>
-                  </View>
-                  <View style={[styles.proofVerified, { backgroundColor: colors.success }]}>
-                    <Feather name="check" size={10} color="#fff" />
-                    <Text style={styles.proofVerifiedText}>{t("invJustifJoint")}</Text>
-                  </View>
-                </TouchableOpacity>
-              ) : (
+              {(() => {
+                // The proof is private: an <Image> on the raw path showed an empty grey box,
+                // and a PDF can never render as an image. Images use a download ticket, PDFs open.
+                const path = proofObjectPath(selectedInvoice.proofUri ?? selectedInvoice.proofUrl);
+                if (!path) return null;
+                const img = isImagePath(path) ? resolveMediaUrl(path, fileTicket) : null;
+                const open = async () => {
+                  try { await Linking.openURL(await ticketedUrl(`/storage${path}`)); }
+                  catch { showToast({ type: "error", title: t("error"), message: t("cannotOpenFile") }); }
+                };
+                return img ? (
+                  <TouchableOpacity activeOpacity={0.9} onPress={() => setProofModalUri(img)} style={styles.proofThumbWrap}>
+                    <Image source={{ uri: img }} style={styles.proofThumb} resizeMode="cover" />
+                    <View style={styles.proofThumbOverlay}>
+                      <Feather name="zoom-in" size={20} color="#fff" />
+                      <Text style={styles.proofThumbOverlayText}>{t("invAppuyerAgrandir")}</Text>
+                    </View>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity onPress={open} style={[styles.proofDocRow, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                    <Feather name="file-text" size={22} color={colors.primary} />
+                    <View style={{ flexShrink: 1, flexGrow: 1 }}>
+                      <Text style={[styles.detailValue, { color: colors.foreground }]}>{t("invJustifJoint")}</Text>
+                      <Text style={{ color: colors.primary, fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 2 }}>{t("openLabel")}</Text>
+                    </View>
+                    <Feather name="external-link" size={16} color={colors.mutedForeground} />
+                  </TouchableOpacity>
+                );
+              })() ?? (
                 <View style={[styles.noProof, { backgroundColor: colors.danger + "10", borderColor: colors.danger + "30" }]}>
                   <Feather name="alert-triangle" size={18} color={colors.danger} />
                   <Text style={[styles.noProofText, { color: colors.danger }]}>
                     {t("invAucunJustifJoint")}
                   </Text>
                 </View>
+              )}
+
+              {/* A draft created by mistake could not be withdrawn from the app. Issued invoices stay as they are. */}
+              {selectedInvoice.status === "draft" && (
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: colors.danger + "12", flex: 0 }]}
+                  onPress={() =>
+                    Alert.alert(t("invCancelDraft"), t("invCancelDraftConfirm"), [
+                      { text: t("cancel"), style: "cancel" },
+                      {
+                        text: t("invCancelDraft"),
+                        style: "destructive",
+                        onPress: async () => {
+                          try {
+                            await apiRequest(`/invoices/${selectedInvoice.id}/status`, "PUT", { status: "cancelled" });
+                            setSelectedInvoice({ ...selectedInvoice, status: "cancelled" });
+                            void refreshInvoices();
+                          } catch (e: any) {
+                            showToast({ type: "error", title: t("error"), message: e?.message || t("invSendError") });
+                          }
+                        },
+                      },
+                    ])
+                  }
+                >
+                  <Feather name="x-circle" size={16} color={colors.danger} />
+                  <Text style={[styles.actionBtnText, { color: colors.danger }]}>{t("invCancelDraft")}</Text>
+                </TouchableOpacity>
               )}
 
               {/* Actions */}
@@ -484,7 +528,7 @@ function InvoicesScreenInner() {
                   <Text style={[styles.actionBtnText, { color: "#fff" }]}>{t("invEnvoyerBtn")}</Text>
                 </TouchableOpacity>
               </View>
-            </KeyboardAwareScrollViewCompat>
+            </ScrollView>
           )}
         </View>
       </Modal>
@@ -541,7 +585,7 @@ function InvoicesScreenInner() {
                     color={addType === tv ? "#fff" : colors.mutedForeground}
                   />
                   <Text style={[styles.typeChipText, { color: addType === tv ? "#fff" : colors.mutedForeground }]}>
-                    {tv === "facture" ? t("invFacture") : t("invDevis")}
+                    {oneLine(tv === "facture" ? t("invFacture") : t("invDevis"))}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -603,7 +647,7 @@ function InvoicesScreenInner() {
                   <View style={styles.proofPreviewWrap}>
                     {proofUpload.contentType.startsWith("image/") ? (
                       <Image
-                        source={{ uri: proofUrlFromResult(proofUpload) }}
+                        source={{ uri: resolveMediaUrl(proofUpload.objectPath, fileTicket) ?? undefined }}
                         style={styles.proofPreview}
                         resizeMode="cover"
                       />
@@ -752,7 +796,8 @@ const styles = StyleSheet.create({
   invDate: { fontSize: 10, fontFamily: "Inter_400Regular", marginTop: 2 },
   invAmount: { fontSize: 15, fontFamily: "Inter_700Bold" },
   statusBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
-  statusText: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
+  // Arabic labels fall back to another font and were clipped to their first word.
+  statusText: { fontSize: 10, fontFamily: "Inter_600SemiBold", flexShrink: 0, paddingHorizontal: 2 },
   proofBadge: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
   proofBadgeText: { fontSize: 9, fontFamily: "Inter_600SemiBold" },
 
@@ -781,6 +826,7 @@ const styles = StyleSheet.create({
   actionBtnText: { fontSize: 14, fontFamily: "Inter_700Bold" },
 
   // Proof in detail
+  proofDocRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 14, borderWidth: 1 },
   proofThumbWrap: { borderRadius: 16, overflow: "hidden", position: "relative" },
   proofThumb: { width: "100%", height: 200, borderRadius: 16 },
   proofThumbOverlay: {

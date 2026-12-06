@@ -1,32 +1,25 @@
 import { Feather } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
-import {
-  ActivityIndicator,
-  Animated,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Animated, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { RADIUS, SPACING, TYPOGRAPHY } from "@/constants/spacing";
 
 interface LoadingStateProps {
-  title: string;
-  description?: string;
-  accentColor?: string;
+    title: string;
+    description?: string;
+    accentColor?: string;
 }
 
 interface ErrorStateProps {
-  title: string;
-  description: string;
-  retryLabel: string;
-  onRetry: () => void;
-  accentColor?: string;
+    title: string;
+    description: string;
+    retryLabel: string;
+    onRetry: () => void;
+    accentColor?: string;
 }
 
 function StateShell({ children }: { children: React.ReactNode }) {
-  return <View style={styles.shell}>{children}</View>;
+    return <View style={styles.shell}>{children}</View>;
 }
 
 export function LoadingState({

@@ -789,7 +789,19 @@ router.get("/treasury/statement-lines/:id/candidates", requireAuth, requireTreas
                abs(le.entry_date - ${line.valueDate}::date)
       LIMIT 10
     `);
-    res.json({ data: rows, remaining: fromCents(remainingLine) });
+    // Matches already recorded on the line, so a wrong one can be undone.
+    const matches = await db
+      .select({
+        id: reconciliationMatchesTable.id,
+        amount: reconciliationMatchesTable.amount,
+        entryNumber: ledgerEntriesTable.entryNumber,
+        entryDate: ledgerEntriesTable.entryDate,
+        label: ledgerEntriesTable.label,
+      })
+      .from(reconciliationMatchesTable)
+      .innerJoin(ledgerEntriesTable, eq(ledgerEntriesTable.id, reconciliationMatchesTable.ledgerEntryId))
+      .where(and(eq(reconciliationMatchesTable.statementLineId, line.id), eq(reconciliationMatchesTable.syndicateId, sid)));
+    res.json({ data: rows, remaining: fromCents(remainingLine), matches });
   } catch (err) {
     sendFinanceError(res, req, err);
   }
@@ -953,7 +965,8 @@ router.post("/treasury/statement-lines/:id/status", requireAuth, requireFinanceA
           : parsed.data.status;
       const [row] = await tx
         .update(bankStatementLinesTable)
-        .set({ status, note: parsed.data.note ?? line.note })
+        // Back to « to match »: the anomaly note no longer applies (it stays in the audit log).
+        .set({ status, note: parsed.data.status === "unmatched" ? (parsed.data.note ?? null) : (parsed.data.note ?? line.note) })
         .where(eq(bankStatementLinesTable.id, line.id))
         .returning();
       return row;

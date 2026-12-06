@@ -28,7 +28,7 @@ type Account = {
   cancellationReason: string | null;
   payments: { id: string; amount: string; method: string; status: "pending" | "validated" | "rejected" | "reversed"; declaredAt: string; receiptNumber: string | null; rejectionReason: string | null }[];
   adjustments: { previousAmount: string; newAmount: string; reason: string; at: string }[];
-  reminders: { kind: string; remaining: string; at: string }[];
+  reminders: { kind: string; remaining: string; recipients?: number; at: string }[];
   paymentOptions: { methods: string[]; online: boolean; bankAccount: { label: string; bankName: string | null; rib: string | null } | null } | null;
 };
 
@@ -205,7 +205,7 @@ export default function ObligationAccount({ appelId, onClose, onChanged }: { app
               <Text style={[TYPE.label, styles.section, { color: colors.foreground }]}>{t("fcReminders")}</Text>
               {data.reminders.map((r, i) => (
                 <Text key={i} style={[TYPE.caption, { color: colors.textSecondary }]}>
-                  {date(r.at)} · {money(r.remaining)}
+                  {date(r.at)} · {money(r.remaining)}{r.recipients === 0 ? ` · ${t("fcNoRecipient")}` : ""}
                 </Text>
               ))}
             </>

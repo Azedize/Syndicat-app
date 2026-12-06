@@ -155,6 +155,13 @@
       "when": 1793052587433,
       "tag": "0021_org_structure",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1793138987433,
+      "tag": "0022_partner_status",
+      "breakpoints": true
     }
   ]
 }

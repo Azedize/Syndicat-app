@@ -2,6 +2,8 @@ import { Feather } from "@/components/ui/Feather";
 import * as Haptics from "expo-haptics";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
+import { localeOf } from "@/hooks/useFormat";
+import { useLanguage } from "@/context/LanguageContext";
 
 export interface SyndicateCardData {
   id: string;
@@ -21,11 +23,11 @@ export interface SyndicateCardData {
 }
 
 const HEALTH_CONFIG = {
-  healthy: { label: "Sain", color: "#13976C", bg: "#13976C18", icon: "check-circle" as const },
-  warning: { label: "Attention", color: "#C98511", bg: "#C9851118", icon: "alert-triangle" as const },
-  critical: { label: "Critique", color: "#C8323C", bg: "#C8323C18", icon: "alert-circle" as const },
-  active: { label: "Actif", color: "#13976C", bg: "#13976C18", icon: "check-circle" as const },
-  inactive: { label: "Inactif", color: "#A6A1BE", bg: "#A6A1BE18", icon: "minus-circle" as const },
+  healthy: { labelKey: "syndicateHealthy", color: "#13976C", bg: "#13976C18", icon: "check-circle" as const },
+  warning: { labelKey: "syndicateWarning", color: "#C98511", bg: "#C9851118", icon: "alert-triangle" as const },
+  critical: { labelKey: "syndicateCritical", color: "#C8323C", bg: "#C8323C18", icon: "alert-circle" as const },
+  active: { labelKey: "syndicateActive", color: "#13976C", bg: "#13976C18", icon: "check-circle" as const },
+  inactive: { labelKey: "syndicateInactive", color: "#A6A1BE", bg: "#A6A1BE18", icon: "minus-circle" as const },
 };
 
 interface SyndicateCardProps {
@@ -35,6 +37,8 @@ interface SyndicateCardProps {
 
 export default function SyndicateCard({ data, onPress }: SyndicateCardProps) {
   const colors = useColors();
+  // The labels were French in every language (national dashboard, 6 December 2026); the keys already existed.
+  const { t, lang } = useLanguage();
   const statusKey = data.status in HEALTH_CONFIG ? data.status : "active";
   const hc = HEALTH_CONFIG[statusKey as keyof typeof HEALTH_CONFIG];
   const logoColor = data.logoColor ?? "#5A4AD6";
@@ -98,7 +102,7 @@ export default function SyndicateCard({ data, onPress }: SyndicateCardProps) {
         </View>
         <View style={[styles.badge, { backgroundColor: hc.bg }]}>
           <Feather name={hc.icon} size={11} color={hc.color} />
-          <Text style={[styles.badgeText, { color: hc.color }]}>{hc.label}</Text>
+          <Text style={[styles.badgeText, { color: hc.color }]}>{t(hc.labelKey)}</Text>
         </View>
       </View>
 
@@ -107,19 +111,19 @@ export default function SyndicateCard({ data, onPress }: SyndicateCardProps) {
         {[
           {
             icon: "home" as const,
-            label: "Immeubles",
+            label: t("buildingsLabel"),
             value: (data.buildingsCount ?? 0).toString(),
             color: "#5A4AD6",
           },
           {
             icon: "users" as const,
-            label: "Membres",
-            value: (data.membersCount ?? 0).toLocaleString(),
+            label: t("membersLabel"),
+            value: (data.membersCount ?? 0).toLocaleString(localeOf(lang)),
             color: colors.tint,
           },
           {
             icon: "hash" as const,
-            label: "N° Enreg.",
+            label: t("regNumberLabel"),
             value: data.registrationNumber ? data.registrationNumber.slice(0, 12) : "—",
             color: colors.foreground,
           },

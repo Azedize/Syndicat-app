@@ -24,6 +24,8 @@ import { useLanguage, type LangCode } from "@/context/LanguageContext";
 import { locataires, type ApiTenantLease } from "@/features/directory/api";
 import RoleGuard from "@/components/RoleGuard";
 import { ErrorState, LoadingState } from "@/components/DataState";
+import { lotTypeLabel } from "@/lib/lotType";
+import { currencyUnit } from "@/lib/currency";
 
 interface InfoRowProps {
   label: string;
@@ -81,11 +83,11 @@ function formatMAD(
   missingLabel: string,
   lang: LangCode,
 ): string {
-  if (!value) return `${missingLabel} MAD`;
+  if (!value) return missingLabel;
   const n = Number(value);
   return isNaN(n)
-    ? `${missingLabel} MAD`
-    : `${n.toLocaleString(getLocale(lang), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
+    ? missingLabel
+    : `${n.toLocaleString(getLocale(lang), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currencyUnit(lang)}`;
 }
 
 // Mon Bail — lease details for tenants only. Owners and governance roles have Mon Lot instead.
@@ -188,7 +190,7 @@ function MonBailScreenInner() {
               { color: colors.foreground, textAlign: "auto" },
             ]}
           >
-            {t("monBailTitle")} &amp; {t("rentTitle")}
+            {t("monBailTitle")}
           </Text>
         </View>
         <View style={[styles.centered, { flex: 1, gap: 12, padding: 24 }]}>
@@ -245,7 +247,7 @@ function MonBailScreenInner() {
             { color: colors.foreground, textAlign: "auto" },
           ]}
         >
-          {t("monBailTitle")} &amp; {t("rentTitle")}
+          {t("monBailTitle")}
         </Text>
       </View>
 
@@ -303,7 +305,7 @@ function MonBailScreenInner() {
           </Text>
           <InfoRow
             label={t("monLeaseTypeLabel")}
-            value={lease.lotType ?? t("notProvided")}
+            value={lease.lotType ? lotTypeLabel(t, lease.lotType) : t("notProvided")}
             icon="file-text"
             color="#5A4AD6"
           />

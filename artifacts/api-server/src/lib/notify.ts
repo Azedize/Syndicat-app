@@ -78,6 +78,9 @@ function storedFields(payload: AlertPayload) {
   return { title: payload.title!, message: payload.message!, key: null, params: null, link: payload.link ?? null };
 }
 
+/** Columns of an alert row for a template key, without sending any push (for alerts that never pushed). */
+export const keyedAlertFields = (payload: AlertPayload) => storedFields(payload);
+
 /** Text of a push for a recipient's language (the template's, else the stored text). */
 function pushText(payload: AlertPayload, language: string | null | undefined) {
   const stored = storedFields(payload);

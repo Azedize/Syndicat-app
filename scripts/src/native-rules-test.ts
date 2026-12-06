@@ -53,6 +53,12 @@ for (const file of files) {
     }
   }
 
+  // Intl APIs missing from Hermes on Android: the constructor throws (the activity log read
+  // « just now » for every event). Use the app's translations or Intl.DateTimeFormat / NumberFormat.
+  for (const m of source.matchAll(/new Intl.(RelativeTimeFormat|ListFormat|DisplayNames|Segmenter|DurationFormat)/g)) {
+    report(file, `Intl.${m[1]} is missing from Hermes on Android: use the app translations`, m.index, source);
+  }
+
   // A plain Modal leaves its fields under the keyboard, unless the file handles the keyboard itself.
   const rnImport = source.match(/import(?: [A-Za-z]+,)? \{([^}]*)\} from "react-native"/);
   if (rnImport && /\bModal\b/.test(rnImport[1]) && !source.includes("KeyboardAvoidingView")) {

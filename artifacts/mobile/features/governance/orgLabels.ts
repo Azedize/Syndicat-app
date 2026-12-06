@@ -1,3 +1,4 @@
+import { currencyUnit } from "@/lib/currency";
 // Translation keys of the organization screens (capabilities and component types).
 export const CAPABILITY_KEYS: Record<string, string> = {
   "tasks.view": "orgCapTasksView",
@@ -96,7 +97,7 @@ export const statusLabel = (t: T, status: string) => { const key = `orgStatus_${
 /** Amount in the reader's locale, 2 decimals, MAD. */
 export const formatMad = (lang: string, v: string | number) => {
   const n = Number(v) || 0;
-  try { return `${new Intl.NumberFormat(lang === "ar" ? "ar-MA" : lang === "en" ? "en-GB" : lang === "es" ? "es-ES" : "fr-MA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)} MAD`; } catch { return `${n.toFixed(2)} MAD`; }
+  try { return `${new Intl.NumberFormat(lang === "ar" ? "ar-MA" : lang === "en" ? "en-GB" : lang === "es" ? "es-ES" : "fr-MA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)} ${currencyUnit(lang)}`; } catch { return `${n.toFixed(2)} ${currencyUnit(lang)}`; }
 };
 export { formatDay } from "@/lib/formatDay";
 /** « Label : value » in French, « Label: value » elsewhere. */

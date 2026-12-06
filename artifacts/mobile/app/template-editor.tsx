@@ -375,7 +375,8 @@ function I18NEditor({ value, onChange, label, multiline }: {
         style={[s.input, multiline && s.inputMulti, activeLang === "ar" && { textAlign: "right" }]}
         value={value[activeLang]}
         onChangeText={(t) => onChange({ ...value, [activeLang]: t })}
-        placeholder={`${label} en ${LANG_LABELS[activeLang]?.split(" ")[0] ?? activeLang}`}
+        // « اسم القالب en Français »: the French « en » in every language. Neutral separator instead.
+        placeholder={`${label} · ${LANG_LABELS[activeLang]?.split(" ")[0] ?? activeLang}`}
         placeholderTextColor="#4D4964"
         multiline={multiline}
         numberOfLines={multiline ? 4 : 1}

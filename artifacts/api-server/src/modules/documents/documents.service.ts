@@ -81,6 +81,31 @@ export function buildVerifyUrl(token: string): string | undefined {
 // ─── Helper: atomic sequential document numbering (REG-2026-0001, PV-2026-0001…) ──
 // One counter row per (syndicateId, prefix, year); increments atomically via
 // INSERT ... ON CONFLICT DO UPDATE so concurrent generations never collide.
+/** « 184 Rue …, Fès » + « Fès »: the city is added only when the address does not already end with it. */
+export function joinAddress(...parts: (string | null | undefined)[]): string {
+  return parts.reduce<string>((acc, part) => {
+    const p = (part ?? "").trim();
+    if (!p) return acc;
+    if (acc.toLowerCase().split(",").map((x) => x.trim()).includes(p.toLowerCase())) return acc;
+    return acc ? `${acc}, ${p}` : p;
+  }, "");
+}
+
+/**
+ * A lot's share as written on certificates: its tantièmes over the real total
+ * of the condominium (« 117 / 2011 »). The total is not always 1 000 or
+ * 10 000: a fixed denominator stated a false share.
+ */
+async function shareOfLot(lot: { tantiemes: number | string | null; buildingId: string | null } | null | undefined): Promise<string> {
+  if (!lot?.tantiemes || !lot.buildingId) return "";
+  const rows = (await db.execute(sql`
+    SELECT coalesce(sum(l.tantiemes), 0)::int AS total FROM lots l JOIN buildings b ON b.id = l.building_id
+    WHERE b.syndicate_id = (SELECT syndicate_id FROM buildings WHERE id = ${lot.buildingId})
+  `)) as unknown as { total: number }[];
+  const total = Number(rows[0]?.total ?? 0);
+  return total > 0 ? `${Number(lot.tantiemes)} / ${total}` : `${Number(lot.tantiemes)}`;
+}
+
 export async function generateSequentialDocumentNumber(
   syndicateId: string | null | undefined,
   template: DocumentTemplate,
@@ -397,13 +422,11 @@ export async function getLotMemberData(
     _lotNumber: lot?.number ?? "",
     _lotFloor: lot?.floor != null ? String(lot.floor) : "",
     _lotSurface: lot?.surfaceM2 ? `${Number(lot.surfaceM2)} m²` : "",
-    _lotTantiemes: lot?.tantiemes ? `${Number(lot.tantiemes)} / 10 000` : "",
+    _lotTantiemes: await shareOfLot(lot),
     _lotTitreFoncier: lot?.titreFoncier ?? "",
     _lotType: lot?.type ?? "",
     _buildingName: building?.name ?? "",
-    _buildingAddress: [building?.address, building?.city]
-      .filter(Boolean)
-      .join(", "),
+    _buildingAddress: joinAddress(building?.address, building?.city),
     // ── Extended member fields for attestation + profile documents ────────────
     _memberEmail: member?.email ?? "",
     _memberPhone: member?.phone ?? "",
@@ -472,12 +495,10 @@ export async function getAppelDeFondsData(
     _lotNumber: lot?.number ?? "",
     _lotFloor: lot?.floor != null ? String(lot.floor) : "",
     _lotSurface: lot?.surfaceM2 ? `${Number(lot.surfaceM2)} m²` : "",
-    _lotTantiemes: lot?.tantiemes ? `${Number(lot.tantiemes)} / 10 000` : "",
+    _lotTantiemes: await shareOfLot(lot),
     _lotTitreFoncier: lot?.titreFoncier ?? "",
     _buildingName: building?.name ?? "",
-    _buildingAddress: [building?.address, building?.city]
-      .filter(Boolean)
-      .join(", "),
+    _buildingAddress: joinAddress(building?.address, building?.city),
     periode: a.period,
     _chargeType: a.type ?? "charges_courantes",
     amount: String(Number(a.amount ?? 0)),
@@ -739,6 +760,7 @@ export async function getAttestationPaiementData(
         tantiemes: lotsTable.tantiemes,
         titreFoncier: lotsTable.titreFoncier,
         ownerId: lotsTable.ownerId,
+        buildingId: lotsTable.buildingId,
       })
       .from(lotsTable)
       .where(eq(lotsTable.id, lotId));
@@ -805,9 +827,7 @@ export async function getAttestationPaiementData(
       memberName,
       _lotNumber: lotRow.number ?? "",
       _lotFloor: lotRow.floor != null ? String(lotRow.floor) : "",
-      _lotTantiemes: lotRow.tantiemes
-        ? `${Number(lotRow.tantiemes)} / 10 000`
-        : "",
+      _lotTantiemes: await shareOfLot(lotRow),
       _lotTitreFoncier: lotRow.titreFoncier ?? "",
       montant: fmt(totalPaid),
       _totalCharged: fmt(totalCharged),

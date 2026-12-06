@@ -4,15 +4,17 @@ import {
   allocationsTable,
   appelPaymentsTable,
   appelsDeFondsTable,
+  budgetLinesTable,
+  budgetsTable,
   lotsTable,
 } from "@workspace/db/schema";
 import { randomUUID } from "node:crypto";
 import { paymentReferenceFor } from "./payment-reference.js";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, like, or } from "drizzle-orm";
 import { nextSequenceNumber } from "./sequences.js";
 import { currentOwnersOf } from "./units.js";
 import { FinanceError, uniqueViolation, type Tx } from "./treasury.js";
-import { money, type Computation } from "./allocation.js";
+import { money, periodRange, type Computation } from "./allocation.js";
 import { addDays, localToday } from "./charge-time.js";
 
 /**
@@ -95,6 +97,50 @@ export async function finalizeAllocation(
   }
   const lineRows: (typeof allocationLinesTable.$inferInsert)[] = [];
   for (const r of c.results) {
+    // A budget part is called once per period, and periods of different
+    // lengths must not overlap: with the quarters of 2026 issued, « 2026-01 »
+    // or « 2026 » charged the same months again (only the exact same period
+    // was refused, by the unique index below). The global total of a budget
+    // and its own lines are the same money: they must not overlap either.
+    // Two different lines of a budget may cover the same months. A second
+    // budget of the same building is checked too: a duplicate budget for the
+    // year called « 2026 » again on top of the first budget's quarters.
+    if (r.source.type !== "expense" && mode === "publish" && r.source.budgetId) {
+      const range = periodRange(input.period);
+      const budgetId = r.source.budgetId;
+      const budgetIds = (await tx.select({ id: budgetsTable.id }).from(budgetsTable).where(eq(budgetsTable.buildingId, input.buildingId))).map((b) => b.id);
+      if (!budgetIds.includes(budgetId)) budgetIds.push(budgetId);
+      const lines = await tx.select({ id: budgetLinesTable.id, budgetId: budgetLinesTable.budgetId }).from(budgetLinesTable).where(inArray(budgetLinesTable.budgetId, budgetIds));
+      const budgetOfLine = new Map(lines.map((l) => [l.id, l.budgetId]));
+      const issued = await tx
+        .select({ period: allocationSourcesTable.period, sourceType: allocationSourcesTable.sourceType, sourceId: allocationSourcesTable.sourceId })
+        .from(allocationSourcesTable)
+        .where(
+          and(
+            eq(allocationSourcesTable.chargeType, input.chargeType),
+            eq(allocationSourcesTable.active, true),
+            or(
+              ...budgetIds.map((b) => like(allocationSourcesTable.sourceId, `${b}:%`)),
+              lines.length ? inArray(allocationSourcesTable.sourceId, lines.map((l) => l.id)) : undefined,
+            ),
+          ),
+        );
+      const budgetOf = (sourceId: string) => budgetOfLine.get(sourceId) ?? sourceId.split(":")[0];
+      const clash = range
+        ? issued.find((e) => {
+            const otherBudget = budgetOf(e.sourceId) !== budgetId;
+            const sameSource = e.sourceType === r.source.type && e.sourceId === r.source.id;
+            const totalAndLine = e.sourceType !== r.source.type;
+            if (!otherBudget && !sameSource && !totalAndLine) return false;
+            if (sameSource && e.period === input.period) return false; // the unique index answers
+            const other = periodRange(e.period);
+            return !!other && other.start <= range.end && range.start <= other.end;
+          })
+        : undefined;
+      if (clash) {
+        throw new FinanceError(409, "PERIOD_OVERLAP", `« ${r.source.label} » est déjà réparti pour ${clash.period}, qui recouvre ${input.period} : les mêmes mois seraient appelés deux fois.`);
+      }
+    }
     let source: typeof allocationSourcesTable.$inferSelect;
     try {
       [source] = await tx

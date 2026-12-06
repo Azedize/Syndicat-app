@@ -377,7 +377,14 @@ router.post("/condominiums/:id/status", requireAuth, async (req, res) => {
       const [condo] = await tx.select().from(syndicatesTable).where(eq(syndicatesTable.id, id)).for("update");
       const from = condo.status ?? "active";
       if (!TRANSITIONS[from]?.includes(next)) {
-        throw new FinanceError(409, "INVALID_TRANSITION", `Passage ${from} → ${next} impossible`);
+        // Raw statuses ("Passage active → active impossible") reached the screen.
+        throw new FinanceError(
+          409,
+          "INVALID_TRANSITION",
+          from === next
+            ? "La copropriété a déjà ce statut."
+            : "Ce changement de statut n'est pas possible : une copropriété archivée le reste, et une copropriété ouverte ne revient pas en préparation.",
+        );
       }
       if (next === "active" && from === "draft") {
         const [{ n }] = (await tx.execute(sql`SELECT COUNT(*)::int AS n FROM buildings WHERE syndicate_id = ${id}`)) as unknown as { n: number }[];

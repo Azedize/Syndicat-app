@@ -2,6 +2,7 @@ import type { ErrorEntries } from "./types.js";
 
 /** Budgets, calls for funds, payments, receipts, treasury, expenses, invoices, subscriptions. */
 export const FINANCE_ERRORS: ErrorEntries = {
+  "Le seuil doit être un nombre entier de mois entre 1 et 24": ["INVALID_THRESHOLD", "The threshold must be a whole number of months between 1 and 24.", "يجب أن يكون الحد عددًا صحيحًا من الأشهر بين 1 و24."],
   // ── Access ──
   "La supervision et le syndicat cible sont requis pour accéder aux finances d'un syndicat.": ["SUPERVISION_REQUIRED", "Supervision mode and the target condominium are required to access a condominium's finances.", "وضع الإشراف والملكية المشتركة المستهدفة مطلوبان للوصول إلى مالية ملكية مشتركة."],
   "Les Super Admins doivent activer la supervision et préciser le syndicat cible pour accéder aux pièces financières.": ["SUPERVISION_REQUIRED", "Platform administrators must turn on supervision and select the target condominium to access financial documents.", "يجب على مسؤولي المنصة تفعيل الإشراف وتحديد الملكية المشتركة للوصول إلى الوثائق المالية."],
@@ -17,6 +18,12 @@ export const FINANCE_ERRORS: ErrorEntries = {
   "Un budget est créé en brouillon ; son approbation se fait en AG.": ["BUDGET_DRAFT_ONLY", "A budget is created as a draft; it is approved in a general assembly.", "تُنشأ الميزانية كمسودة؛ وتتم المصادقة عليها في الجمع العام."],
   "Budget approuvé en AG : ses montants ne peuvent plus être modifiés sans nouvelle délibération.": ["BUDGET_APPROVED_LOCKED", "Budget approved in a general assembly: its amounts cannot change without a new resolution.", "ميزانية مصادق عليها في الجمع العام: لا يمكن تعديل مبالغها دون مداولة جديدة."],
   "L'approbation d'un budget doit référencer l'assemblée générale qui l'a voté.": ["BUDGET_APPROVAL_NEEDS_ASSEMBLY", "A budget approval must reference the general assembly that voted it.", "يجب أن تشير المصادقة على الميزانية إلى الجمع العام الذي صوّت عليها."],
+  "Les quatre trimestres d'une ligne doivent faire son montant annuel.": ["BUDGET_QUARTERS_MISMATCH", "The four quarters of a line must add up to its annual amount.", "يجب أن يساوي مجموع الأرباع الأربعة لبند ما مبلغه السنوي."],
+  "Budget clôturé : son statut ne peut plus changer.": ["BUDGET_CLOSED", "Closed budget: its status can no longer change.", "ميزانية مغلقة: لم يعد بالإمكان تغيير حالتها."],
+  "Budget approuvé en AG : il ne peut plus revenir en brouillon ; seule sa clôture est possible.": ["BUDGET_STATUS_TRANSITION", "Budget approved in a general assembly: it cannot go back to draft; it can only be closed.", "ميزانية مصادق عليها في الجمع العام: لا يمكن إرجاعها إلى مسودة؛ يمكن إغلاقها فقط."],
+  "Un budget doit être approuvé en AG avant d'être clôturé.": ["BUDGET_STATUS_TRANSITION", "A budget must be approved in a general assembly before it is closed.", "يجب المصادقة على الميزانية في الجمع العام قبل إغلاقها."],
+  "Budget approuvé en AG : l'assemblée qui l'a voté ne peut plus être changée.": ["BUDGET_LOCKED", "Budget approved in a general assembly: the assembly that voted it cannot be changed.", "ميزانية مصادق عليها في الجمع العام: لا يمكن تغيير الجمع العام الذي صوّت عليها."],
+  "Le budget doit être approuvé par une assemblée générale qui a eu lieu, pas par une réunion du conseil, une assemblée annulée ou à venir.": ["BUDGET_APPROVAL_MEETING_INVALID", "The budget must be approved by a general assembly that has taken place, not by a council meeting or a cancelled or future assembly.", "يجب المصادقة على الميزانية من طرف جمع عام انعقد فعلًا، وليس من طرف اجتماع المجلس أو جمع عام ملغى أو مقبل."],
   "La réunion sélectionnée n'appartient pas au syndicat du budget": ["MEETING_NOT_IN_CONDOMINIUM", "The selected meeting does not belong to the budget's condominium.", "الاجتماع المختار لا ينتمي إلى ملكية الميزانية."],
   "Un prestataire n'appartient pas à cet immeuble": ["SUPPLIER_NOT_IN_BUILDING", "A supplier does not belong to this building.", "أحد مقدمي الخدمات لا ينتمي إلى هذه العمارة."],
 
@@ -65,6 +72,8 @@ export const FINANCE_ERRORS: ErrorEntries = {
   // ── Subscriptions (condominium → platform) ──
   "Abonnement introuvable": ["SUBSCRIPTION_NOT_FOUND", "Subscription not found.", "الاشتراك غير موجود."],
   "Statut d'abonnement invalide": ["INVALID_SUBSCRIPTION_STATUS", "Invalid subscription status.", "حالة اشتراك غير صالحة."],
+  "La période de cet abonnement est terminée : le réactiver ne rouvre pas l'accès. Enregistrez le paiement de sa facture pour ouvrir une nouvelle période.": ["SUBSCRIPTION_PERIOD_OVER", "This subscription period is over: reactivating it does not restore access. Record its invoice payment to open a new period.", "انتهت فترة هذا الاشتراك: إعادة تفعيله لا تعيد الوصول. سجّل أداء فاتورته لفتح فترة جديدة."],
+  "Modification invalide : renouvellement oui/non, note en texte (1 000 caractères au plus), plan et statut connus.": ["INVALID_SUBSCRIPTION_UPDATE", "Invalid change: renewal must be yes/no, the note text (1,000 characters max), plan and status known values.", "تعديل غير صالح: التجديد نعم/لا، الملاحظة نص (1000 حرف كحد أقصى)، والخطة والحالة معروفتان."],
   "Plan d'abonnement invalide": ["INVALID_PLAN", "Invalid subscription plan.", "باقة اشتراك غير صالحة."],
   "Plan introuvable": ["PLAN_NOT_FOUND", "Plan not found.", "الباقة غير موجودة."],
   "Plan introuvable ou inactif": ["PLAN_NOT_FOUND", "Plan not found or inactive.", "الباقة غير موجودة أو غير نشطة."],

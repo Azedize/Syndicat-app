@@ -234,7 +234,7 @@ export default function CguScreen() {
         <View style={[styles.readBanner, { backgroundColor: colors.warning + "18", borderBottomColor: colors.warning + "30" }]}>
           <Feather name="alert-circle" size={14} color={colors.warning} />
           <Text style={[styles.readBannerText, { color: colors.warning }]}>
-            Lisez jusqu'en bas pour pouvoir accepter les CGU
+            {t("cguReadToAccept")}
           </Text>
         </View>
       )}

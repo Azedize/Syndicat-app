@@ -1817,6 +1817,8 @@ export const partnersTable = pgTable("partners", {
   endDate: text("end_date"),
   description: text("description").default(""),
   syndicateId: text("syndicate_id").references(() => syndicatesTable.id, { onDelete: "cascade" }),
+  // active | pending | expired (migration 0022).
+  status: text("status").notNull().default("active"),
   createdAt: createdAt(),
 },
   (t) => [index("partners_syndicate_id_idx").on(t.syndicateId)],

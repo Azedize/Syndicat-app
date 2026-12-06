@@ -1,0 +1,187 @@
+warning: in the working copy of 'artifacts/api-server/src/lib/documentPdf.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/lib/i18n/errors/catalog-core.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/lib/i18n/errors/catalog-finance.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/lib/i18n/errors/catalog-governance.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/lib/notify.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/middleware/auth.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/middleware/subscription.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/modules/auth/auth.routes.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/modules/budget/budget.appels.routes.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/modules/budget/budget.debts.routes.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/modules/content/content.routes.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/modules/documents/documents.signing.routes.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/modules/health/health.routes.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/modules/ideas/ideas.routes.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/modules/organizations/organizations.routes.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/modules/prestataires/prestataires.routes.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/modules/sinistres/sinistres.routes.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/api-server/src/modules/subscriptions/subscriptions.routes.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/(tabs)/index.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/(tabs)/marketplace.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/activity.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/bibliotheque.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/bon-livraison.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/budget-previsionnel.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/calendar.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/cart.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/cgu.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/chat-thread.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/documents.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/escalation.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/fiches-paie.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/invoices.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/lot-detail.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/member-detail.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/mon-bail.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/my-shop.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/orders.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/paiements.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/portefeuille.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/prestataire-detail.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/prestataires.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/product-detail.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/profile.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/releves.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/sinistres.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/tableau-bord-financier.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/template-editor.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/transparency.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/app/travaux.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/components/DataState.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/components/KeyboardAwareScrollViewCompat.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/context/LanguageContext.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/features/governance/orgLabels.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/features/statistics/components/SyndicateCard.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/features/subscriptions/components/SubscriptionBanner.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/hooks/useAppActive.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/hooks/useFormat.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/lib/upload.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/metro.config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'artifacts/mobile/services/api/index.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/db/drizzle/meta/_journal.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/db/src/schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'pnpm-lock.yaml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'pnpm-workspace.yaml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/src/emulator-pass3-test.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/src/finance-integrity-test.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/src/native-rules-test.ts', LF will be replaced by CRLF the next time Git touches it
+ artifacts/api-server/src/app.ts                    |  15 [32m+[m
+ artifacts/api-server/src/lib/allocation-store.ts   |  50 [32m+[m[31m-[m
+ artifacts/api-server/src/lib/documentPdf.ts        |  39 [32m+[m[31m-[m
+ artifacts/api-server/src/lib/funds-calls.ts        |   3 [32m+[m
+ .../api-server/src/lib/i18n/errors/catalog-core.ts |  30 [32m++[m
+ .../src/lib/i18n/errors/catalog-finance.ts         |   9 [32m+[m
+ .../src/lib/i18n/errors/catalog-governance.ts      |   2 [32m+[m
+ .../src/lib/i18n/errors/catalog-operations.ts      |  17 [32m+[m
+ .../src/lib/i18n/errors/patterns-operations.ts     |   2 [32m+[m
+ .../api-server/src/lib/i18n/errors/patterns.ts     |   1 [32m+[m
+ artifacts/api-server/src/lib/notification-texts.ts |  40 [32m+[m[31m-[m
+ artifacts/api-server/src/lib/notify.ts             |   3 [32m+[m
+ artifacts/api-server/src/lib/scope.ts              |   6 [32m+[m[31m-[m
+ artifacts/api-server/src/middleware/auth.ts        |  50 [32m+[m[31m-[m
+ .../api-server/src/middleware/subscription.ts      |   6 [32m+[m[31m-[m
+ artifacts/api-server/src/modules/ag/ag.routes.ts   |  95 [32m+++[m[31m-[m
+ .../src/modules/allocation/allocation.routes.ts    |   2 [32m+[m[31m-[m
+ .../api-server/src/modules/auth/auth.routes.ts     |  11 [32m+[m[31m-[m
+ .../api-server/src/modules/budget/budget.access.ts |  11 [32m+[m
+ .../src/modules/budget/budget.appels.routes.ts     |  22 [32m+[m[31m-[m
+ .../src/modules/budget/budget.budgets.routes.ts    |  36 [32m+[m[31m-[m
+ .../src/modules/budget/budget.debts.routes.ts      |  28 [32m+[m[31m-[m
+ .../src/modules/budget/budget.service.ts           |   8 [32m+[m
+ .../src/modules/budget/budget.validation.ts        |   7 [32m+[m[31m-[m
+ .../api-server/src/modules/claims/claims.routes.ts |   5 [32m+[m
+ .../src/modules/content/content.routes.ts          |   4 [32m+[m[31m-[m
+ .../modules/documents/documents.bundles.routes.ts  |  15 [32m+[m[31m-[m
+ .../src/modules/documents/documents.service.ts     |  42 [32m+[m[31m-[m
+ .../modules/documents/documents.signing.routes.ts  |   4 [32m+[m[31m-[m
+ .../src/modules/expenses/expenses.routes.ts        |   9 [32m+[m
+ .../src/modules/expenses/expenses.service.ts       |  33 [32m++[m
+ .../api-server/src/modules/health/health.routes.ts |  23 [32m+[m
+ .../api-server/src/modules/ideas/ideas.routes.ts   |  15 [32m+[m[31m-[m
+ .../src/modules/members/members.routes.ts          |  22 [32m+[m[31m-[m
+ .../modules/organizations/organizations.routes.ts  |   9 [32m+[m[31m-[m
+ .../modules/prestataires/prestataires.routes.ts    | 105 [32m++[m[31m--[m
+ .../src/modules/sinistres/sinistres.routes.ts      |  20 [32m+[m[31m-[m
+ .../src/modules/statistics/statistics.routes.ts    |  67 [32m++[m[31m-[m
+ .../modules/subscriptions/subscriptions.routes.ts  | 117 [32m++++[m[31m-[m
+ .../src/modules/treasury/treasury.routes.ts        |  17 [32m+[m[31m-[m
+ artifacts/mobile/app/(tabs)/index.tsx              |  31 [32m+[m[31m-[m
+ artifacts/mobile/app/(tabs)/marketplace.tsx        |   7 [32m+[m[31m-[m
+ artifacts/mobile/app/_layout.tsx                   |   8 [32m+[m
+ artifacts/mobile/app/abonnements.tsx               | 100 [32m++[m[31m--[m
+ artifacts/mobile/app/activity.tsx                  |  65 [32m++[m[31m-[m
+ artifacts/mobile/app/admin/marketplace.tsx         |  47 [32m+[m[31m-[m
+ artifacts/mobile/app/assemblee-generale.tsx        |  87 [32m+++[m[31m-[m
+ artifacts/mobile/app/bibliotheque.tsx              |  13 [32m+[m[31m-[m
+ artifacts/mobile/app/bon-livraison.tsx             |   3 [32m+[m[31m-[m
+ artifacts/mobile/app/budget-previsionnel.tsx       |   7 [32m+[m[31m-[m
+ artifacts/mobile/app/calendar.tsx                  |   6 [32m+[m[31m-[m
+ artifacts/mobile/app/cart.tsx                      |  13 [32m+[m[31m-[m
+ artifacts/mobile/app/cgu.tsx                       |   2 [32m+[m[31m-[m
+ artifacts/mobile/app/change-password.tsx           |  14 [32m+[m[31m-[m
+ artifacts/mobile/app/charges.tsx                   |  33 [32m+[m[31m-[m
+ artifacts/mobile/app/chat-thread.tsx               |   3 [32m+[m[31m-[m
+ artifacts/mobile/app/documents.tsx                 |   6 [32m+[m[31m-[m
+ artifacts/mobile/app/elections.tsx                 |  12 [32m+[m[31m-[m
+ artifacts/mobile/app/escalation.tsx                |   5 [32m+[m[31m-[m
+ artifacts/mobile/app/fiches-paie.tsx               |   3 [32m+[m[31m-[m
+ artifacts/mobile/app/invoices.tsx                  | 138 [32m+++[m[31m--[m
+ artifacts/mobile/app/journal-audit.tsx             |  12 [32m+[m[31m-[m
+ artifacts/mobile/app/lot-detail.tsx                |   3 [32m+[m[31m-[m
+ artifacts/mobile/app/meetings.tsx                  |  21 [32m+[m[31m-[m
+ artifacts/mobile/app/member-detail.tsx             |   4 [32m+[m[31m-[m
+ artifacts/mobile/app/mon-bail.tsx                  |  14 [32m+[m[31m-[m
+ artifacts/mobile/app/my-shop.tsx                   |   7 [32m+[m[31m-[m
+ artifacts/mobile/app/orders.tsx                    |   3 [32m+[m[31m-[m
+ artifacts/mobile/app/paiements.tsx                 |   9 [32m+[m[31m-[m
+ artifacts/mobile/app/partenaires.tsx               |   9 [32m+[m[31m-[m
+ artifacts/mobile/app/payment.tsx                   |  10 [32m+[m[31m-[m
+ artifacts/mobile/app/plans.tsx                     |  19 [32m+[m[31m-[m
+ artifacts/mobile/app/portefeuille.tsx              |  10 [32m+[m[31m-[m
+ artifacts/mobile/app/prestataire-detail.tsx        |  48 [32m+[m[31m-[m
+ artifacts/mobile/app/prestataires.tsx              |   8 [32m+[m[31m-[m
+ artifacts/mobile/app/product-detail.tsx            |   7 [32m+[m[31m-[m
+ artifacts/mobile/app/profile.tsx                   |  30 [32m+[m[31m-[m
+ artifacts/mobile/app/reclamations.tsx              |  29 [32m+[m[31m-[m
+ artifacts/mobile/app/releves.tsx                   |   6 [32m+[m[31m-[m
+ artifacts/mobile/app/sinistres.tsx                 |  12 [32m+[m[31m-[m
+ artifacts/mobile/app/statistiques.tsx              |   5 [32m+[m[31m-[m
+ artifacts/mobile/app/syndicate-setup.tsx           |  10 [32m+[m[31m-[m
+ artifacts/mobile/app/tableau-bord-financier.tsx    |  27 [32m+[m[31m-[m
+ artifacts/mobile/app/tableau-national.tsx          |  42 [32m+[m[31m-[m
+ artifacts/mobile/app/template-editor.tsx           |   3 [32m+[m[31m-[m
+ artifacts/mobile/app/template-studio.tsx           |  26 [32m+[m[31m-[m
+ artifacts/mobile/app/transparency.tsx              |  36 [32m+[m[31m-[m
+ artifacts/mobile/app/travaux.tsx                   |  47 [32m++[m
+ artifacts/mobile/app/tresorerie.tsx                | 136 [32m++++[m[31m-[m
+ artifacts/mobile/app/workflow.tsx                  |   5 [32m+[m
+ artifacts/mobile/components/DataState.tsx          |  27 [32m+[m[31m-[m
+ .../components/KeyboardAwareScrollViewCompat.tsx   |   5 [32m+[m
+ artifacts/mobile/context/DataContext.tsx           |  18 [32m+[m[31m-[m
+ artifacts/mobile/context/LanguageContext.tsx       |  14 [32m+[m[31m-[m
+ artifacts/mobile/features/directory/api.ts         |  12 [32m+[m
+ .../finances/components/ObligationAccount.tsx      |   4 [32m+[m[31m-[m
+ artifacts/mobile/features/governance/orgLabels.ts  |   3 [32m+[m[31m-[m
+ artifacts/mobile/features/statistics/api.ts        |   8 [32m+[m[31m-[m
+ .../statistics/components/SyndicateCard.tsx        |  24 [32m+[m[31m-[m
+ .../components/SubscriptionBanner.tsx              |  16 [32m+[m[31m-[m
+ artifacts/mobile/hooks/useAppActive.ts             |   4 [32m+[m[31m-[m
+ artifacts/mobile/hooks/useFormat.ts                |   9 [32m+[m[31m-[m
+ artifacts/mobile/hooks/useMyCharges.ts             |  11 [32m+[m[31m-[m
+ artifacts/mobile/i18n/translations.ts              | 211 [32m++++++[m[31m--[m
+ artifacts/mobile/lib/upload.ts                     |  15 [32m+[m[31m-[m
+ artifacts/mobile/metro.config.js                   |  34 [32m+[m[31m-[m
+ artifacts/mobile/services/api/index.ts             |   3 [32m+[m[31m-[m
+ docs/PROJECT_PROGRESS.md                           | 166 [32m++++++[m
+ lib/db/drizzle/meta/_journal.json                  |   7 [32m+[m
+ lib/db/src/schema.ts                               |   2 [32m+[m
+ pnpm-lock.yaml                                     |  64 [32m+[m[31m--[m
+ pnpm-workspace.yaml                                |   7 [32m+[m
+ reports/full-user-testing-report.md                | 404 [32m+++++++++++++++[m
+ scripts/package.json                               |   3 [32m+[m[31m-[m
+ scripts/src/emulator-pass3-test.ts                 | 573 [32m++++++++++++++++++++[m[31m-[m
+ scripts/src/finance-integrity-test.ts              |   6 [32m+[m[31m-[m
+ scripts/src/governance-rules-test.ts               |   7 [32m+[m[31m-[m
+ scripts/src/native-rules-test.ts                   |   6 [32m+[m
+ scripts/src/seedgen/generate.ts                    |   2 [32m+[m[31m-[m
+ 119 files changed, 3263 insertions(+), 603 deletions(-)

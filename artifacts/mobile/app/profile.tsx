@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { formatDay } from "@/lib/formatDay";
 import * as Haptics from "expo-haptics";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
@@ -34,7 +35,7 @@ export default function ProfileScreen() {
   const myCharges = useMyCharges(isMember);
   const fileTicket = useFileTicket(!!token);
   const { cotisations, transactions, elections } = useData();
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL, lang } = useLanguage();
   const { showToast } = useToast();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name ?? "");
@@ -122,6 +123,29 @@ export default function ProfileScreen() {
     }
   };
 
+  // A photo could be changed but never taken off: with a photo, the tap offers both.
+  const handleAvatarPress = () => {
+    if (!user?.avatar) return void handleAvatarPick();
+    Alert.alert(t("profilePhotoChange"), undefined, [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("profilePhotoRemove"), style: "destructive", onPress: () => void handleAvatarRemove() },
+      { text: t("profilePhotoChange"), onPress: () => void handleAvatarPick() },
+    ]);
+  };
+
+  const handleAvatarRemove = async () => {
+    try {
+      setAvatarUploading(true);
+      await authApi.updateProfile({ avatar: null });
+      updateUser({ avatar: undefined });
+      showToast({ type: "success", message: t("profilePhotoRemoved") });
+    } catch {
+      showToast({ type: "error", title: t("error"), message: t("profilePhotoUpdateError") });
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
+
   const handleAvatarPick = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
@@ -201,7 +225,7 @@ export default function ProfileScreen() {
     },
     { icon: "phone", label: t("profilePhoneLabel"), value: user?.phone || t("onbPriorityTitle"), onPress: editing ? undefined : startEdit, warn: !user?.phone },
     { icon: "briefcase", label: t("profileProfession"), value: user?.profession, onPress: editing ? undefined : startEdit },
-    { icon: "calendar", label: t("profileMemberSince"), value: user?.memberSince },
+    { icon: "calendar", label: t("profileMemberSince"), value: user?.memberSince ? formatDay(lang, user.memberSince) : user?.memberSince },
     ...(user?.syndicate ? [{ icon: "home" as FeatherName, label: t("profileSyndicate"), value: user.syndicate }] : []),
   ];
 
@@ -228,7 +252,7 @@ export default function ProfileScreen() {
         <View style={[styles.hero, { backgroundColor: colors.navy }]}>
           <ZelligePattern opacity={0.06} />
           <Pressable
-            onPress={editing ? handleAvatarPick : undefined}
+            onPress={editing ? handleAvatarPress : undefined}
             disabled={!editing || avatarUploading}
             accessibilityRole={editing ? "button" : undefined}
             accessibilityLabel={editing ? t("uiChangePhoto") : user?.name}

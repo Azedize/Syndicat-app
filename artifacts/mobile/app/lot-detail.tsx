@@ -20,6 +20,7 @@ import { TYPE } from "@/constants/typography";
 import { useCallStatus } from "@/hooks/useCallStatus";
 
 import { isValidYmd } from "@/lib/dateInput";
+import { currencyUnit } from "@/lib/currency";
 /**
  * Lot detail: identity, ownership (co-owners, shares, history), occupancy
  * (tenancies), financial summary, related records and audit trail. What is
@@ -195,7 +196,7 @@ function LotDetailInner() {
   const card = [styles.card, { backgroundColor: colors.card, borderColor: colors.border }];
   const input = [formStyles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }];
   const statusLabel = isArchived ? tr("archived") : lot.status === "rented" ? tr("rented") : lot.status === "vacant" ? tr("vacant") : tr("occupied");
-  const mad = (v: any) => `${Number(v || 0).toLocaleString(L === "ar" ? "ar-MA" : L === "en" ? "en-GB" : L === "es" ? "es" : "fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
+  const mad = (v: any) => `${Number(v || 0).toLocaleString(L === "ar" ? "ar-MA" : L === "en" ? "en-GB" : L === "es" ? "es" : "fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currencyUnit(L)}`;
 
   // ─── Actions ────────────────────────────────────────────────────────────────
   const openEdit = () => {

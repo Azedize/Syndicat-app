@@ -27,6 +27,7 @@ import FilterTabs from "@/components/FilterTabs";
 import { ErrorState } from "@/components/DataState";
 import { marketplace } from "@/features/marketplace/api";
 import { crossPlatformShadow } from "@/lib/shadow";
+import { currencyUnit } from "@/lib/currency";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -290,7 +291,7 @@ function ModerationMarketplace() {
   // ─── Render helpers ────────────────────────────────────────────────────
 
   const renderProductCard = ({ item: p }: { item: Product }) => {
-    const price = formatMAD(p.price, lang) + " MAD";
+    const price = `${formatMAD(p.price, lang)} ${currencyUnit(lang)}`;
     const isReserved = p.status === "reserved";
     const isSold = p.status === "sold";
     return (
@@ -352,7 +353,7 @@ function ModerationMarketplace() {
       <View style={{ flex: 1 }}>
         <Text style={[styles.pendingName, { color: colors.foreground }]}>{p.name ?? ""}</Text>
         <Text style={[styles.pendingMeta, { color: colors.mutedForeground }]}>
-          {formatMAD(p.price, lang)} MAD · {p.category ? t(CATEGORY_KEYS[p.category] ?? p.category) : ""} · {CONDITION_KEYS[p.condition] ? t(CONDITION_KEYS[p.condition]) : p.condition ?? ""}
+          {formatMAD(p.price, lang)} {currencyUnit(lang)} · {p.category ? t(CATEGORY_KEYS[p.category] ?? p.category) : ""} · {CONDITION_KEYS[p.condition] ? t(CONDITION_KEYS[p.condition]) : p.condition ?? ""}
         </Text>
         <Text style={[styles.pendingMeta, { color: colors.mutedForeground }]}>{t("seller")} : {p.sellerName}</Text>
         {p.description ? (
@@ -816,7 +817,7 @@ function OrdersAdminView({ colors, insets, isWide, refreshing, onRefresh, t, lan
           <View style={{ flex: 1 }}>
             <Text style={[styles.orderName, { color: colors.foreground }]}>{o.productName}</Text>
             <Text style={[styles.orderMeta, { color: colors.mutedForeground }]}>{o.buyerName} → {o.sellerName}</Text>
-            <Text style={[styles.orderAmount, { color: colors.tint }]}>{formatMAD(o.amount, lang)} MAD</Text>
+            <Text style={[styles.orderAmount, { color: colors.tint }]}>{formatMAD(o.amount, lang)} {currencyUnit(lang)}</Text>
           </View>
           <View style={[styles.orderStatus, { backgroundColor: (statusColors[o.status] ?? colors.mutedForeground) + "20" }]}>
             <Text style={[styles.orderStatusText, { color: statusColors[o.status] ?? colors.mutedForeground }]}>{statusLabels[o.status] ?? o.status}</Text>

@@ -212,6 +212,21 @@ app.use("/api", router);
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
   const log = (req as any).log ?? logger;
+  // Body-parser refusals are the client's: a 12 MB body or malformed JSON answered 500.
+  const parserType = (err as any)?.type as string | undefined;
+  const parserStatus = Number((err as any)?.status ?? (err as any)?.statusCode);
+  if (!res.headersSent && parserType && parserStatus >= 400 && parserStatus < 500) {
+    if (parserType === "entity.too.large") {
+      res.status(413).json({ error: "Requête trop volumineuse.", code: "PAYLOAD_TOO_LARGE" });
+      return;
+    }
+    if (parserType === "entity.parse.failed") {
+      res.status(400).json({ error: "Corps de requête JSON invalide.", code: "INVALID_JSON" });
+      return;
+    }
+    res.status(parserStatus).json({ error: "Requête invalide.", code: "BAD_REQUEST" });
+    return;
+  }
   log.error({ err: err.message, stack: err.stack }, "Unhandled route error");
   if (res.headersSent) return;
   res.status(500).json({ error: "Erreur serveur inattendue" });

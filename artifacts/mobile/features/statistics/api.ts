@@ -48,14 +48,18 @@ export interface EnrichedSyndicate {
   sector: string;
   members: number;
   activeMembers: number;
-  cotisationRate: number;
+  // Collection rate of the calls for funds (%); null when nothing was ever called.
+  cotisationRate: number | null;
   balance: number;
   pendingElections: number;
   openTickets: number;
   status: "healthy" | "warning" | "critical";
-  adminName: string;
+  adminName: string | null;
   adminId?: string | null;
   syStatus: string;
+  city?: string | null;
+  registrationNumber?: string | null;
+  buildingsCount?: number;
 }
 
 export const statistics = {

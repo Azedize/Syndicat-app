@@ -41,8 +41,10 @@ export async function getUserBuildingIds(user: JwtPayload): Promise<string[]> {
  */
 export async function getUserLotIds(user: JwtPayload): Promise<string[]> {
   if (user.role === "tenant") return currentlyRentedLotIds(user);
-  if (user.role === "member") return currentlyOwnedLotIds(user);
-  return [];
+  // Council and management roles are co-owners too: « Mon lot » showed « no unit linked »
+  // to a council member owning A202. Only the lots the person owns are returned.
+  if (user.role === "super_admin") return [];
+  return currentlyOwnedLotIds(user);
 }
 
 /** Entity references a request may carry in its body or query string. */

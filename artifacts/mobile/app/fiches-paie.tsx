@@ -26,6 +26,7 @@ import { useToast } from "@/context/ToastContext";
 import RoleGuard from "@/components/RoleGuard";
 import { ErrorState, LoadingState } from "@/components/DataState";
 import { localDate } from "@/lib/localDate";
+import { currencyUnit } from "@/lib/currency";
 
 const STRINGS = {
   screenTitle: {
@@ -268,7 +269,7 @@ function formatMoney(
         : lang === "es"
           ? "es"
           : "fr-MA";
-  return `${parseFloat(String(v ?? 0)).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
+  return `${parseFloat(String(v ?? 0)).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currencyUnit(lang)}`;
 }
 
 // Fiches de paie (payroll) is an admin-only financial module.

@@ -36,6 +36,9 @@ import RoleGuard from "@/components/RoleGuard";
 import ScreenHeader from "@/components/ScreenHeader";
 import StatsStrip from "@/components/StatsStrip";
 import FilterChips from "@/components/FilterChips";
+import { currencyUnit } from "@/lib/currency";
+import { getLastLanguage } from "@/context/LanguageContext";
+import { localeOf } from "@/hooks/useFormat";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -473,7 +476,7 @@ function EscalationCard({ item, colors, isAdmin, onOpenLetter, onOverride, onRes
         <View>
           <Text style={[s.amountLabel, { color: colors.mutedForeground }]}>{t("escAmountDue")}</Text>
           <Text style={[s.amountValue, { color: cfg.color }]}>
-            {amount.toLocaleString("fr-MA", { minimumFractionDigits: 2 })} MAD
+            {amount.toLocaleString(localeOf(getLastLanguage()), { minimumFractionDigits: 2 })} {currencyUnit(getLastLanguage())}
           </Text>
         </View>
         <View style={{ alignItems: "flex-end" }}>

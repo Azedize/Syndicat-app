@@ -22,14 +22,19 @@ import { useBreakpoints } from "@/hooks/useBreakpoints";
 import { useColors } from "@/hooks/useColors";
 import { useToast } from "@/context/ToastContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { formatDay } from "@/lib/formatDay";
 import { pickAndUploadPdf } from "@/lib/upload";
 import { ApiContrat, ApiEvaluation, ApiPrestataire, ApiTravail, contrats, prestataires } from "@/features/providers/api";
 import { ErrorState, LoadingState } from "@/components/DataState";
+import { ChoiceChips } from "@/components/FormSheet";
+import { apiRequest } from "@/lib/api";
 
 const TYPE_LABELS: Record<string, string> = {
   ascenseur: "pdTypeElevator", nettoyage: "pdTypeCleaning", gardiennage: "pdTypeSecurity",
   plomberie: "pdTypePlumbing", electricite: "pdTypeElectrical", jardinage: "pdTypeGardening",
   peinture: "pdTypePainting", autre: "pdTypeOther",
+  // 53 providers (menuiserie, securite) were shown as « Autre ».
+  menuiserie: "pdTypeCarpentry", securite: "pdTypeSecurityFirm",
 };
 
 const CONTRACT_STATUS: Record<string, { labelKey: string; color: string }> = {
@@ -74,11 +79,28 @@ export default function PrestataireDetailScreen() {
 
   // ── New contract form ──
   const [ctForm, setCtForm] = useState({ title: "", buildingId: "", startDate: "", endDate: "", monthlyAmount: "", documentUrl: "" });
+  // The building was a free text field asking for its technical id (a UUID
+  // nobody knows): the syndic picks one of the condominium's buildings instead.
+  const [buildingOptions, setBuildingOptions] = useState<{ key: string; label: string }[]>([]);
+  useEffect(() => {
+    if (!showNewContract || !token) return;
+    apiRequest<{ data: { id: string; name: string }[] }>("/buildings", "GET", undefined, token)
+      .then((r) => {
+        const opts = (r?.data ?? []).map((b) => ({ key: b.id, label: b.name }));
+        setBuildingOptions(opts);
+        if (opts.length === 1) setCtForm((p) => (p.buildingId ? p : { ...p, buildingId: opts[0].key }));
+      })
+      .catch(() => setBuildingOptions([]));
+  }, [showNewContract, token]);
   const [ctFileName, setCtFileName] = useState("");
   const handlePickContractPdf = async () => {
-    const result = await pickAndUploadPdf();
-    if (result) { setCtForm((p) => ({ ...p, documentUrl: result.objectPath })); setCtFileName(t("pdAttachPdf")); }
-    else showToast({ type: "error", title: t("error"), message: t("pdUploadDocumentError") });
+    // A failed upload was an unhandled rejection: the form then only said « fields required ».
+    try {
+      const result = await pickAndUploadPdf();
+      if (result) { setCtForm((p) => ({ ...p, documentUrl: result.objectPath })); setCtFileName(result.fileName); }
+    } catch (e: any) {
+      showToast({ type: "error", title: t("error"), message: e?.message ? `${t("pdUploadDocumentError")} (${e.message})` : t("pdUploadDocumentError") });
+    }
   };
   const handleCreateContract = async () => {
     if (!ctForm.title.trim() || !ctForm.buildingId.trim() || !ctForm.documentUrl) {
@@ -101,7 +123,7 @@ export default function PrestataireDetailScreen() {
       setCtFileName("");
       load();
     } catch (e: any) {
-      showToast({ type: "error", title: t("error"), message: t("pdCreateContractError") });
+      showToast({ type: "error", title: t("error"), message: e?.message || t("pdCreateContractError") });
     } finally { setSubmitting(false); }
   };
 
@@ -116,7 +138,7 @@ export default function PrestataireDetailScreen() {
       setResilierTarget(null);
       setResilierReason("");
       load();
-    } catch { showToast({ type: "error", title: t("error"), message: t("pdActionError") }); }
+    } catch (e: any) { showToast({ type: "error", title: t("error"), message: e?.message || t("pdActionError") }); }
     finally { setSubmitting(false); }
   };
 
@@ -135,7 +157,7 @@ export default function PrestataireDetailScreen() {
             if (action === "suspend") await contrats.suspend(c.id);
             else await contrats.reactivate(c.id);
             load();
-          } catch { showToast({ type: "error", title: t("error"), message: t("pdActionError") }); }
+          } catch (e: any) { showToast({ type: "error", title: t("error"), message: e?.message || t("pdActionError") }); }
         },
       }],
     );
@@ -151,7 +173,7 @@ export default function PrestataireDetailScreen() {
       setEvForm({ quality: 3, speed: 3, communication: 3, price: 3, comment: "" });
       load();
     } catch (e: any) {
-      showToast({ type: "error", title: t("error"), message: t("pdEvaluationError") });
+      showToast({ type: "error", title: t("error"), message: e?.message || t("pdEvaluationError") });
     } finally { setSubmitting(false); }
   };
 
@@ -198,7 +220,7 @@ export default function PrestataireDetailScreen() {
         </View>
         <View style={[styles.statusPill, { backgroundColor: data.status === "active" ? colors.success + "30" : colors.danger + "30" }]}>
           <Text style={[styles.statusPillText, { color: data.status === "active" ? colors.success : colors.danger }]}>
-            {data.status === "active" ? t("pdStatusActive") : t("pdStatusInactive")}
+            {t(data.status === "active" ? "pdStatusActive" : data.status === "suspended" ? "pdStatusSuspended" : "pdStatusInactive")}
           </Text>
         </View>
       </View>
@@ -284,15 +306,16 @@ export default function PrestataireDetailScreen() {
                       <Text style={[styles.badgeText, { color: sc.color }]}>{t(sc.labelKey)}</Text>
                     </View>
                   </View>
-                  {c.monthlyAmount ? <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{Number(c.monthlyAmount).toLocaleString(lang === "ar" ? "ar-MA" : lang === "en" ? "en-US" : lang === "es" ? "es" : "fr-MA")} MAD/mois</Text> : null}
-                  {c.endDate ? <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{t("pdDueDate")}: {c.endDate}</Text> : null}
+                  {c.monthlyAmount ? <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{Number(c.monthlyAmount).toLocaleString(lang === "ar" ? "ar-MA" : lang === "en" ? "en-US" : lang === "es" ? "es" : "fr-MA")} {t("pdPerMonth")}</Text> : null}
+                  {c.endDate ? <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{t("pdEndDate")}: {formatDay(lang, c.endDate)}</Text> : null}
                   {c.documentUrl ? (
                     <TouchableOpacity style={styles.docLink} onPress={() => Linking.openURL(c.documentUrl!)}>
                       <Feather name="paperclip" size={12} color="#5A4AD6" />
                       <Text style={{ color: "#5A4AD6", fontSize: 12 }}>{t("pdViewDocument")}</Text>
                     </TouchableOpacity>
                   ) : null}
-                  {isAdmin && c.status !== "terminated" && (
+                  {/* An expired contract offered « terminate » although it had already ended. */}
+                  {isAdmin && c.status !== "terminated" && c.status !== "expired" && (
                     <View style={styles.contractActions}>
                       {c.status === "active" ? (
                         <TouchableOpacity style={[styles.smallBtn, { borderColor: colors.warning }]} onPress={() => handleContractAction(c, "suspend")}>
@@ -359,8 +382,7 @@ export default function PrestataireDetailScreen() {
             <TextInput style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
               value={ctForm.title} onChangeText={(v) => setCtForm((p) => ({ ...p, title: v }))} placeholderTextColor={colors.mutedForeground} placeholder={t("pdContractTitlePlaceholder")} />
             <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>{t("pdBuildingId")} *</Text>
-            <TextInput style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
-              value={ctForm.buildingId} onChangeText={(v) => setCtForm((p) => ({ ...p, buildingId: v }))} placeholderTextColor={colors.mutedForeground} placeholder={t("pdBuildingIdPlaceholder")} />
+            <ChoiceChips value={ctForm.buildingId} options={buildingOptions} onChange={(k) => setCtForm((p) => ({ ...p, buildingId: k }))} />
             <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>{t("pdStartDate")} ({t("dateFormatHint")})</Text>
             <TextInput style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
               value={ctForm.startDate} onChangeText={(v) => setCtForm((p) => ({ ...p, startDate: v }))} placeholderTextColor={colors.mutedForeground} placeholder="2026-01-01" />

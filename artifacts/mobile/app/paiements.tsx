@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { formatDay } from "@/lib/formatDay";
+import { localizeLedgerLabel } from "@/lib/ledgerLabels";
 import { useBreakpoints } from "@/hooks/useBreakpoints";
 import { useColors } from "@/hooks/useColors";
 import { apiRequest } from "@/lib/api";
@@ -441,7 +442,7 @@ function RegisterView() {
                         <Text style={[styles.statusText, { color: statusColors.color }]}>{statusLabel}</Text>
                       </View>
                     </View>
-                    <Text style={[styles.payLabel, { color: colors.foreground }]} numberOfLines={2}>{tx.label}</Text>
+                    <Text style={[styles.payLabel, { color: colors.foreground }]} numberOfLines={2}>{localizeLedgerLabel(tx.label, lang)}</Text>
                     {tx.posted === false ? (
                       <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>{NOT_POSTED[lang] ?? NOT_POSTED.fr}</Text>
                     ) : null}
@@ -539,7 +540,7 @@ function RegisterView() {
                       const details =
                         `${t("transactionLabel")} : ${formatRef(tx.id)}\n` +
                         `${t("type")} : ${TYPE_LABELS[tx.type] ?? tx.type}\n` +
-                        `${t("label")} : ${tx.label}\n` +
+                        `${t("label")} : ${localizeLedgerLabel(tx.label, lang)}\n` +
                         `${t("amount")} : ${formatMAD(tx.amount, lang)}\n` +
                         `${t("date")} : ${formatDay(lang, tx.date)}`;
                       shareContent(details, `${t("transactionLabel")} ${formatRef(tx.id)}`);
@@ -686,7 +687,9 @@ function MyPaymentsView() {
   const openReceipt = async (p: MyPayment) => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      await Linking.openURL(await ticketedUrl(`/appels-de-fonds/${p.appelId}/receipt?paymentId=${p.id}`));
+      // In-app viewer like the library: the browser blocked or silently dropped the PDF download (blank page).
+      const url = await ticketedUrl(`/appels-de-fonds/${p.appelId}/receipt?paymentId=${p.id}`);
+      router.push({ pathname: "/pdf-viewer", params: { url, title: p.receiptNumber ?? t("paymentReceiptLabel") } } as any);
     } catch {
       Alert.alert(t("error"), t("errorGeneric"));
     }

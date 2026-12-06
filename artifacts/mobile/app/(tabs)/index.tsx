@@ -45,6 +45,7 @@ import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated"
 import ResidenceScene from "@/components/signature/ResidenceScene";
 import { DURATION, STAGGER } from "@/constants/motion";
 import { useResidence } from "@/hooks/useResidence";
+import { currencyUnit } from "@/lib/currency";
 
 // Keeping the original quick actions arrays mapping for the different roles.
 // To save space and maintain exact logic, these are preserved exactly.
@@ -406,7 +407,9 @@ export default function DashboardScreen() {
   // With "remove animations" on, delayed entering animations stayed invisible.
   const reduced = useReducedMotion();
   const { user } = useAuth();
-  const myCharges = useMyCharges(user?.role === "member");
+  // Council roles are co-owners too: they get their own balance (the API scopes it to their calls).
+  const ownsCharges = ["member", "president", "secretary", "committee_member"].includes(user?.role ?? "");
+  const myCharges = useMyCharges(ownsCharges);
   const residence = useResidence(user?.role);
   const {
     dataLoading,
@@ -416,6 +419,7 @@ export default function DashboardScreen() {
     elections,
     meetings,
     transactions,
+    ledgerIncome,
     syndicates,
     alerts,
     conversations,
@@ -496,7 +500,9 @@ export default function DashboardScreen() {
   const activeMembers = members.filter((m) => m.status === "active").length;
   const openElections = elections.filter((e) => e.status === "open").length;
   const upcomingMeetings = meetings.filter((m) => m.status === "scheduled");
-  const totalRevenue = transactions
+  // The journal's income (server), not a sum of the old register rows: those
+  // are nearly empty and the tile showed 0 MAD beside a treasury of 700 000 MAD.
+  const totalRevenue = ledgerIncome ?? transactions
     .filter(
       (t) =>
         (t.type === "cotisation" || t.type === "recette") &&
@@ -637,9 +643,9 @@ export default function DashboardScreen() {
           : "fr-FR";
   const formatMad = (amount: number, decimals = 0) => {
     try {
-      return `${new Intl.NumberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(decimals === 0 ? Math.round(amount) : amount)} MAD`;
+      return `${new Intl.NumberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(decimals === 0 ? Math.round(amount) : amount)} ${currencyUnit(lang)}`;
     } catch {
-      return `${decimals === 0 ? Math.round(amount) : amount.toFixed(decimals)} MAD`;
+      return `${decimals === 0 ? Math.round(amount) : amount.toFixed(decimals)} ${currencyUnit(lang)}`;
     }
   };
   const formatDate = (
@@ -689,9 +695,11 @@ export default function DashboardScreen() {
   if (!user.phone) {
     priorities.push({ key: "profile", icon: "user", tone: "info", title: t("onbPriorityTitle"), subtitle: t("onbPrioritySubtitle"), route: "/onboarding" });
   }
-  if (isMember && charges && charges.overdueCount > 0) {
+  // Shown to a council member only when they are a debtor (status « none » = no call at all).
+  const showOwnBalance = isMember || (ownsCharges && !!charges && charges.status !== "none");
+  if (showOwnBalance && charges && charges.overdueCount > 0) {
     priorities.push({ key: "overdue", icon: "alert-circle", tone: "danger", title: count("uiOverdueCalls", charges.overdueCount), subtitle: t("uiOverdueCallsDesc"), route: "/charges" });
-  } else if (isMember && charges && charges.underReviewCount > 0) {
+  } else if (showOwnBalance && charges && charges.underReviewCount > 0) {
     priorities.push({ key: "review", icon: "clock", tone: "info", title: t("uiUnderReview"), subtitle: t("uiUnderReviewDesc"), route: "/charges" });
   }
   if (topAlert && !dismissedAlerts.has(topAlert.id)) {
@@ -830,7 +838,7 @@ export default function DashboardScreen() {
             ) : null
           ) : null}
 
-          {isMember ? (
+          {showOwnBalance ? (
             <Pressable
               onPress={() => go("/charges")}
               accessibilityRole="button"
@@ -968,9 +976,12 @@ export default function DashboardScreen() {
                   </>
                 ) : (
                   (() => {
-                    const myMember = members.find((m) => m.email === user.email);
-                    const memberStatus = myMember?.status === "active" ? t("active") : myMember?.status === "inactive" ? t("inactive") : t("pendingLabel");
-                    const memberTone: StatusTone = myMember?.status === "active" ? "success" : myMember?.status === "inactive" ? "danger" : "warning";
+                    // A tenant (or an account whose owner record is not in the list) showed « En attente »
+                    // by default: the account's own status applies when no owner record is found.
+                    const myMember = members.find((m) => (m.email ?? "").toLowerCase() === (user.email ?? "").toLowerCase());
+                    const st = myMember?.status ?? ((user as any).status as string | undefined) ?? "active";
+                    const memberStatus = st === "active" ? t("active") : st === "inactive" || st === "suspended" ? t("inactive") : t("pendingLabel");
+                    const memberTone: StatusTone = st === "active" ? "success" : st === "inactive" || st === "suspended" ? "danger" : "warning";
                     return (
                       <View style={styles.statsRow}>
                         <StatCard label={t("myStatus")} value={memberStatus} icon="check-circle" tone={memberTone} />

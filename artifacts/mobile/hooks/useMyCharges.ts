@@ -27,7 +27,7 @@ export function useMyCharges(enabled = true) {
     enabled,
     staleTime: 30_000,
     queryFn: async (): Promise<MyChargesSummary> => {
-      const res = await apiRequest<{ data: Array<{ status: string; remaining?: string; amount: string; amountPaid?: string }> }>(
+      const res = await apiRequest<{ data: Array<{ status: string; remaining?: string; amount: string; amountPaid?: string; dueDate?: string | null }> }>(
         "/appels-de-fonds",
       );
       const rows = (res.data ?? []).filter((a) => a.status !== "cancelled");
@@ -35,7 +35,14 @@ export function useMyCharges(enabled = true) {
         (s, a) => s + Number(a.remaining ?? Number(a.amount) - Number(a.amountPaid ?? 0)),
         0,
       );
-      const overdueCount = rows.filter((a) => a.status === "overdue").length;
+      // Late = something still due after the due date, whatever the status: a partly paid call or
+      // one whose declared payment awaits validation is late too (« 5 en retard » for 10).
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const remainingOf = (a: (typeof rows)[number]) => Number(a.remaining ?? Number(a.amount) - Number(a.amountPaid ?? 0));
+      const overdueCount = rows.filter(
+        (a) => a.status !== "paid" && remainingOf(a) > 0 && (a.status === "overdue" || (!!a.dueDate && a.dueDate.slice(0, 10) < today)),
+      ).length;
       const underReviewCount = rows.filter((a) => a.status === "pending_validation").length;
       const status: MyChargesSummary["status"] =
         rows.length === 0

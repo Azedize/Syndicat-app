@@ -60,6 +60,39 @@ export async function checkExpenseReferences(sid: string, data: ExpenseRefs): Pr
   }
 }
 
+/**
+ * The same supplier invoice must not be recorded twice: it would be approved
+ * and paid twice. An invoice whose earlier expense was cancelled or rejected
+ * can be entered again.
+ */
+export async function checkDuplicateInvoice(
+  sid: string,
+  inv: { invoiceNumber?: string | null; supplierName?: string | null; prestataireId?: string | null },
+  exceptId?: string,
+): Promise<void> {
+  const number = inv.invoiceNumber?.trim();
+  if (!number) return;
+  const supplier = inv.supplierName?.trim().toLowerCase() ?? "";
+  const [dup] = await db
+    .select({ reference: expensesTable.reference })
+    .from(expensesTable)
+    .where(
+      and(
+        eq(expensesTable.syndicateId, sid),
+        sql`lower(trim(${expensesTable.invoiceNumber})) = ${number.toLowerCase()}`,
+        sql`${expensesTable.status} NOT IN ('cancelled', 'rejected')`,
+        inv.prestataireId
+          ? sql`(${expensesTable.prestataireId} = ${inv.prestataireId} OR lower(trim(${expensesTable.supplierName})) = ${supplier})`
+          : sql`lower(trim(${expensesTable.supplierName})) = ${supplier}`,
+        exceptId ? sql`${expensesTable.id} <> ${exceptId}` : undefined,
+      ),
+    )
+    .limit(1);
+  if (dup) {
+    throw new FinanceError(409, "EXPENSE_DUPLICATE_INVOICE", `Cette facture (n° ${number}) est déjà enregistrée pour ce fournisseur : dépense ${dup.reference}.`);
+  }
+}
+
 export function alertApprovers(sid: string, expense: { reference: string; label: string; amount: string }) {
   createAlert({
     key: "expense.toApprove",

@@ -65,7 +65,7 @@ const S = {
   photos: { fr: "Photos", en: "Photos", ar: "صور", es: "Fotos" },
   takePhoto: { fr: "Prendre", en: "Camera", ar: "التقاط", es: "Cámara" },
   pickPhoto: { fr: "Galerie", en: "Gallery", ar: "المعرض", es: "Galería" },
-  required: { fr: "Titre, description (10 caractères), lieu et lot sont obligatoires.", en: "Title, description, location required.", ar: "حقول إلزامية.", es: "Campos obligatorios." },
+  required: { fr: "Titre, description (10 caractères), lieu et lot sont obligatoires.", en: "Title, description (10 characters), location and unit are required.", ar: "العنوان والوصف (10 أحرف على الأقل) والمكان والوحدة إلزامية.", es: "Título, descripción (10 caracteres), lugar y unidad son obligatorios." },
   saved: { fr: "Réclamation enregistrée", en: "Claim saved", ar: "تم التسجيل", es: "Guardada" },
   history: { fr: "Historique", en: "History", ar: "السجل", es: "Historial" },
   attachments: { fr: "Pièces jointes", en: "Attachments", ar: "المرفقات", es: "Adjuntos" },
@@ -90,6 +90,9 @@ const S = {
   priority: { fr: "Priorité", en: "Priority", ar: "الأولوية", es: "Prioridad" },
   schedule: { fr: "Planifier l'intervention", en: "Schedule", ar: "برمجة التدخل", es: "Programar" },
   when: { fr: "Date et heure (AAAA-MM-JJ HH:MM) *", en: "Date and time *", ar: "التاريخ *", es: "Fecha *" },
+  badDate: { fr: "Cette date n'existe pas : vérifiez le jour, le mois et l'heure (AAAA-MM-JJ HH:MM).", en: "This date does not exist: check the day, month and time (YYYY-MM-DD HH:MM).", ar: "هذا التاريخ غير موجود: تحقق من اليوم والشهر والساعة (YYYY-MM-DD HH:MM).", es: "Esta fecha no existe: revise el día, el mes y la hora (AAAA-MM-DD HH:MM)." },
+  plannedFor: { fr: "Intervention prévue le", en: "Visit planned on", ar: "التدخل مبرمج في", es: "Intervención prevista el" },
+  pastDate: { fr: "Cette date est déjà passée : choisissez une date à venir.", en: "This date has already passed: choose a future date.", ar: "هذا التاريخ قد مضى: اختر تاريخًا قادمًا.", es: "Esta fecha ya pasó: elija una fecha futura." },
   workOrder: { fr: "Créer le bon de travaux du prestataire", en: "Create work order", ar: "إنشاء أمر عمل", es: "Crear orden" },
   work: { fr: "Intervention réalisée", en: "Work done", ar: "التدخل المنجز", es: "Trabajo realizado" },
   materials: { fr: "Matériel / temps (interne)", en: "Materials (internal)", ar: "المعدات", es: "Material" },
@@ -242,7 +245,13 @@ function NewClaimSheet({ visible, onClose, onCreated, tr, lang }: { visible: boo
     setPhotos([]);
     setErr(null);
     key.current = claims.newKey();
-    apiRequest<{ data: any[] }>("/lots?limit=50").then((r) => setLots((r.data ?? []).map((l) => ({ id: l.id, number: l.number })))).catch(() => setLots([]));
+    apiRequest<{ data: any[] }>("/lots?limit=200").then((r) => {
+      const list = (r.data ?? []).map((l) => ({ id: l.id, number: l.number }));
+      setLots(list);
+      // A single lot is the one concerned: preselect it (it was left unselected
+      // and the form only answered « required fields »).
+      if (list.length === 1) setF((p) => (p.lotId ? p : { ...p, lotId: list[0].id }));
+    }).catch(() => setLots([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
   const addPhoto = async (camera: boolean) => {
@@ -483,7 +492,14 @@ function ClaimSheet({ id, onClose, onChanged, tr, lang, role, userId, initialTar
                 busy={busy}
                 disabled={!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(form.when.trim())}
                 onPress={() => {
-                  const d = new Date(form.when.trim().replace(" ", "T"));
+                  // « 2026-02-30 » must not become 2 March silently, and an
+                  // impossible hour must not throw on toISOString().
+                  const [y, mo, da, h, mi] = form.when.trim().split(/[- :]/).map(Number);
+                  const d = new Date(y, mo - 1, da, h, mi);
+                  if (Number.isNaN(d.getTime()) || d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== da || d.getHours() !== h || d.getMinutes() !== mi) {
+                    return Alert.alert(tr("error"), tr("badDate"));
+                  }
+                  if (d.getTime() < Date.now()) return Alert.alert(tr("error"), tr("pastDate"));
                   act("schedule", (k) => claims.schedule(c.id, { expectedVersion: c.version, scheduledFor: d.toISOString(), instructions: form.instructions || undefined, createWorkOrder: form.workOrder }, k));
                 }}
               />
@@ -498,11 +514,14 @@ function ClaimSheet({ id, onClose, onChanged, tr, lang, role, userId, initialTar
           {c.events.map((e) => (
             <View key={e.id} style={[styles.event, { borderLeftColor: e.internal ? "#1F8A9A" : colors.border }]}>
               <Text style={[styles.meta, { color: colors.mutedForeground }]}>
-                {fmtDate(e.createdAt, lang)} · {e.authorName ?? ""} · {EVENT[e.type]?.[lang] ?? e.type}
+                {fmtDate(e.createdAt, lang)} · {e.authorName ?? ""} · {EVENT[e.type]?.[lang] ?? (e.toStatus ? EVENT.status[lang] : e.type)}
                 {e.toStatus ? ` → ${STATUS[e.toStatus as ClaimStatus]?.[lang] ?? e.toStatus}` : ""}
                 {e.internal ? ` · ${tr("internalShort")}` : ""}
               </Text>
-              {e.body ? <Text style={{ color: colors.foreground, fontSize: 13 }}>{e.body}</Text> : null}
+              {e.type === "scheduled" && e.data?.scheduledFor ? (
+                // The server stores a technical date in the text; show it in the reader's language.
+                <Text style={{ color: colors.foreground, fontSize: 13 }}>{tr("plannedFor")} {fmtDate(e.data.scheduledFor, lang)}</Text>
+              ) : e.body ? <Text style={{ color: colors.foreground, fontSize: 13 }}>{e.body}</Text> : null}
             </View>
           ))}
         </>

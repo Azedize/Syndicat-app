@@ -1736,9 +1736,13 @@ export default function DocumentsScreen() {
               }
               description={
                 documents.length === 0
-                  ? t("noDocumentsDescription")
+                  ? t("noGeneratedDocumentsDescription")
                   : t("noDocumentsForFilterDescription")
               }
+              // « Published documents will appear here » while 66 published files sat in the
+              // library (uploads): the empty list now says where they are and links to it.
+              actionLabel={documents.length === 0 && user?.role !== "super_admin" ? t("bibliothequeDocs") : undefined}
+              onAction={documents.length === 0 && user?.role !== "super_admin" ? () => router.push("/bibliotheque" as any) : undefined}
               accentColor={colors.primary}
             />
           }

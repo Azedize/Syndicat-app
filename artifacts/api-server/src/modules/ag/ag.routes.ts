@@ -6,6 +6,7 @@ import {
   agResolutionsTable,
   agProxiesTable,
   buildingsTable,
+  lotsTable,
   usersTable,
 } from "@workspace/db/schema";
 import {
@@ -40,6 +41,25 @@ function assertAgSyndicateAccess(
     Boolean(req.user.syndicateId) &&
     req.user.syndicateId === resourceSyndicateId
   );
+}
+
+// Total tantièmes the votes of a resolution are measured against: the lots of
+// the resolution's building when it has one, otherwise every lot of the
+// condominium. Computed here: a total typed by the client (formerly defaulting
+// to 1000) let an absolute or qualified majority pass on a fraction of the
+// real shares.
+async function totalTantiemesOf(syndicateId: string, buildingId?: string | null): Promise<number> {
+  const [row] = await db
+    .select({ total: sql<string>`coalesce(sum(${lotsTable.tantiemes}), 0)` })
+    .from(lotsTable)
+    .innerJoin(buildingsTable, eq(buildingsTable.id, lotsTable.buildingId))
+    .where(
+      and(
+        eq(buildingsTable.syndicateId, syndicateId),
+        buildingId ? eq(lotsTable.buildingId, buildingId) : undefined,
+      ),
+    );
+  return Math.round(Number(row?.total ?? 0));
 }
 
 // ─── AG Meetings ──────────────────────────────────────────────────────────────
@@ -200,12 +220,14 @@ router.get(
       ]);
 
       const userAttending = attendees.some((a) => a.userId === user.userId);
+      const totalTantiemes = meeting.syndicateId ? await totalTantiemesOf(meeting.syndicateId) : 0;
 
       res.json({
         data: {
           ...meeting,
           attendeesCount: attendees.length,
           userAttending,
+          totalTantiemes,
           resolutions,
         },
       });
@@ -361,6 +383,19 @@ router.put(
         return void res.status(404).json({ error: "AG introuvable" });
       if (!assertAgSyndicateAccess(req, meeting.syndicateId)) {
         return void res.status(403).json({ error: "Accès refusé" });
+      }
+      // Same steps as the screen offers: scheduled → in progress → completed,
+      // cancel from any step but the end; a cancelled assembly stays cancelled
+      // (it was never held, so it cannot become « completed »).
+      const AG_STATUS_STEPS: Record<string, string[]> = {
+        scheduled: ["in_progress", "cancelled"],
+        in_progress: ["completed", "cancelled"],
+        completed: ["cancelled"],
+        cancelled: [],
+      };
+      const from = meeting.status ?? "scheduled";
+      if (from !== result.data.status && !(AG_STATUS_STEPS[from] ?? []).includes(result.data.status)) {
+        return void res.status(409).json({ error: `Transition invalide : "${from}" → "${result.data.status}"` });
       }
 
       let descUpdate = meeting.description;
@@ -551,7 +586,8 @@ router.put(
       tantiemesFor: z.number().int().nonnegative(),
       tantiemesAgainst: z.number().int().nonnegative(),
       tantiemesAbstain: z.number().int().nonnegative().optional().default(0),
-      totalTantiemes: z.number().int().positive().optional().default(1000),
+      // Accepted for older clients, ignored: the total comes from the lots.
+      totalTantiemes: z.number().int().positive().optional(),
     });
 
     const result = schema.safeParse(req.body);
@@ -580,16 +616,25 @@ router.put(
         return void res.status(403).json({ error: "Accès refusé" });
       }
       const resolution = resolutionRow.ag_resolutions;
+      if (resolutionRow.meetings.status === "cancelled") {
+        return void res.status(409).json({ error: "Cette assemblée est annulée : aucun vote ne peut y être enregistré." });
+      }
 
-      const {
-        tantiemesFor,
-        tantiemesAgainst,
-        tantiemesAbstain,
-        totalTantiemes,
-      } = result.data;
+      const { tantiemesFor, tantiemesAgainst, tantiemesAbstain } = result.data;
+      const totalTantiemes = await totalTantiemesOf(resolutionRow.meetings.syndicateId!, resolution.buildingId || null);
+      if (totalTantiemes <= 0) {
+        return void res.status(409).json({ error: "Aucun tantième n'est enregistré sur les lots : renseignez-les avant de saisir les votes." });
+      }
 
       // Compute result based on majority type
       const voix = tantiemesFor + tantiemesAgainst + tantiemesAbstain;
+      if (voix > totalTantiemes) {
+        return void res.status(400).json({
+          error: `Les votes saisis (${voix} tantièmes) dépassent le total de la copropriété (${totalTantiemes} tantièmes).`,
+          code: "AG_VOTES_EXCEED_TOTAL",
+          totalTantiemes,
+        });
+      }
       let adoptionResult: "adopted" | "rejected" | "pending" = "pending";
 
       if (voix > 0) {
@@ -626,7 +671,7 @@ router.put(
         .returning();
 
       res.json({
-        data: updated,
+        data: { ...updated, totalTantiemes },
         message: `Résolution ${adoptionResult === "adopted" ? "adoptée" : adoptionResult === "rejected" ? "rejetée" : "mise à jour"}`,
       });
     } catch (e) {
@@ -658,7 +703,7 @@ router.get(
         return void res.status(403).json({ error: "Accès refusé" });
       }
 
-      const [resolutions, attendees] = await Promise.all([
+      const [resolutions, attendees, proxies, total] = await Promise.all([
         db
           .select()
           .from(agResolutionsTable)
@@ -668,7 +713,17 @@ router.get(
           .select()
           .from(meetingAttendeesTable)
           .where(eq(meetingAttendeesTable.meetingId, meeting.id)),
+        db
+          .select({ id: agProxiesTable.id })
+          .from(agProxiesTable)
+          .where(and(eq(agProxiesTable.meetingId, meeting.id), eq(agProxiesTable.status, "accepted"))),
+        meeting.syndicateId ? totalTantiemesOf(meeting.syndicateId) : Promise.resolve(0),
       ]);
+      // Labels and dates as they are written in minutes, never the stored keys.
+      const STATUS_FR: Record<string, string> = { scheduled: "Planifiée", in_progress: "En cours", completed: "Terminée", cancelled: "Annulée" };
+      const MAJORITY_FR: Record<string, string> = { simple: "Majorité simple", absolute: "Majorité absolue", qualified: "Majorité qualifiée", unanimite: "Unanimité" };
+      const dayFr = (d: string | null) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : d ?? "—");
+      const held = meeting.status === "completed";
 
       const typeLabels: Record<string, string> = {
         ag_ordinaire: "Assemblée Générale Ordinaire",
@@ -679,16 +734,18 @@ router.get(
       };
 
       const pvText = `
-PROCÈS-VERBAL DE L'${(typeLabels[meeting.type ?? "general"] ?? "ASSEMBLÉE GÉNÉRALE").toUpperCase()}
+${held ? "" : "PROJET DE "}PROCÈS-VERBAL DE L'${(typeLabels[meeting.type ?? "general"] ?? "ASSEMBLÉE GÉNÉRALE").toUpperCase()}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Date : ${meeting.date ?? "—"}
+Date : ${dayFr(meeting.date)}
 Heure : ${meeting.time ?? "—"}
 Lieu : ${meeting.location ?? "—"}
-Statut : ${meeting.status}
+Statut : ${STATUS_FR[meeting.status ?? ""] ?? meeting.status}${held ? "" : " — document provisoire, l'assemblée n'est pas terminée"}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 PRÉSENCE
-Copropriétaires présents / représentés : ${attendees.length}
+Copropriétaires inscrits comme présents : ${attendees.length}
+Représentés par un pouvoir accepté : ${proxies.length}
+Total des tantièmes de la copropriété : ${total}
 
 ${meeting.agenda ? `ORDRE DU JOUR\n${meeting.agenda}\n\n` : ""}
 RÉSOLUTIONS ADOPTÉES / REJETÉES
@@ -698,18 +755,18 @@ ${resolutions
     (r) => `
 Résolution n°${r.number} — ${r.title}
 ${r.description ? `Objet : ${r.description}` : ""}
-Majorité requise : ${r.requiredMajority}
-Votes pour : ${r.tantiemesFor} tantiemes
-Votes contre : ${r.tantiemesAgainst} tantiemes
-Abstentions : ${r.tantiemesAbstain} tantiemes
+Majorité requise : ${MAJORITY_FR[r.requiredMajority ?? ""] ?? r.requiredMajority}
+Votes pour : ${r.tantiemesFor} tantièmes
+Votes contre : ${r.tantiemesAgainst} tantièmes
+Abstentions : ${r.tantiemesAbstain} tantièmes
 Résultat : ${r.result === "adopted" ? "✓ ADOPTÉE" : r.result === "rejected" ? "✗ REJETÉE" : "En attente"}
 `,
   )
   .join("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")}
 
-L'ordre du jour étant épuisé, la séance est levée.
+${held ? "L'ordre du jour étant épuisé, la séance est levée." : ""}
 
-Fait à _____________, le ${meeting.date ?? "—"}
+Fait à _____________, le ${dayFr(meeting.date)}
 
 Le Syndic                                    Le Secrétaire de séance
 _____________________                    _____________________

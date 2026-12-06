@@ -53,6 +53,8 @@ const S = {
   title: { fr: "Trésorerie", en: "Treasury", ar: "الخزينة", es: "Tesorería" },
   accounts: { fr: "Comptes", en: "Accounts", ar: "الحسابات", es: "Cuentas" },
   journal: { fr: "Journal", en: "Journal", ar: "اليومية", es: "Diario" },
+  showMore: { fr: "Afficher plus", en: "Show more", ar: "عرض المزيد", es: "Mostrar más" },
+  shownOf: { fr: "{n} écritures affichées sur {total}", en: "{n} of {total} entries shown", ar: "{n} من أصل {total} قيد معروض", es: "{n} de {total} asientos mostrados" },
   expenses: { fr: "Dépenses", en: "Expenses", ar: "النفقات", es: "Gastos" },
   reconciliation: { fr: "Rapprochement", en: "Reconciliation", ar: "المطابقة", es: "Conciliación" },
   balance: { fr: "Solde", en: "Balance", ar: "الرصيد", es: "Saldo" },
@@ -84,6 +86,9 @@ const S = {
   amount: { fr: "Montant (MAD)", en: "Amount (MAD)", ar: "المبلغ (درهم)", es: "Importe (MAD)" },
   reverse: { fr: "Extourner", en: "Reverse", ar: "عكس القيد", es: "Anular" },
   rejectReason: { fr: "Motif du refus", en: "Reason for rejection", ar: "سبب الرفض", es: "Motivo del rechazo" },
+  cancelExpense: { fr: "Annuler la dépense", en: "Cancel the expense", ar: "إلغاء النفقة", es: "Anular el gasto" },
+  cancelReason: { fr: "Motif de l’annulation", en: "Reason for cancelling", ar: "سبب الإلغاء", es: "Motivo de la anulación" },
+  cancelReasonRequired: { fr: "Indiquez le motif de l’annulation (3 caractères au moins).", en: "Give the reason for cancelling (at least 3 characters).", ar: "اذكروا سبب الإلغاء (3 أحرف على الأقل).", es: "Indique el motivo de la anulación (al menos 3 caracteres)." },
   rejectReasonRequired: { fr: "Indiquez le motif du refus (3 caractères au moins).", en: "Give the reason for rejection (at least 3 characters).", ar: "اذكروا سبب الرفض (3 أحرف على الأقل).", es: "Indique el motivo del rechazo (al menos 3 caracteres)." },
   reverseReason: { fr: "Motif de l'extourne", en: "Reason for the reversal", ar: "سبب عكس القيد", es: "Motivo de la anulación" },
   reversed: { fr: "Extournée", en: "Reversed", ar: "معكوس", es: "Anulado" },
@@ -137,9 +142,34 @@ const S = {
   ln_matched: { fr: "Rapprochée", en: "Matched", ar: "مطابق", es: "Conciliado" },
   ln_anomaly: { fr: "Anomalie", en: "Anomaly", ar: "خلل", es: "Anomalía" },
   ln_ignored: { fr: "Ignorée", en: "Ignored", ar: "متجاهل", es: "Ignorado" },
+  lineMatches: { fr: "Rapprochements enregistrés", en: "Recorded matches", ar: "المطابقات المسجلة", es: "Conciliaciones registradas" },
+  unmatch: { fr: "Dissocier", en: "Unmatch", ar: "فك المطابقة", es: "Desvincular" },
+  unmatchConfirm: { fr: "Dissocier cette écriture de la ligne de relevé ? Les deux redeviennent à rapprocher.", en: "Unmatch this entry from the statement line? Both go back to unmatched.", ar: "فك مطابقة هذا القيد مع سطر الكشف؟ يعود كلاهما إلى غير مطابق.", es: "¿Desvincular este asiento de la línea del extracto? Ambos vuelven a quedar sin conciliar." },
+  resetLine: { fr: "Remettre à rapprocher", en: "Back to unmatched", ar: "إعادة إلى غير مطابق", es: "Volver a sin conciliar" },
 } as const;
 
 const EXPENSE_CATEGORIES = ["entretien", "ascenseur", "gardiennage", "eau_electricite", "assurance", "travaux", "honoraires_syndic", "frais_bancaires", "autre"];
+
+// Expense categories were shown as codes (« entretien_general », « electricite »), including
+// those of existing expenses outside the form's list.
+const CATEGORY_LABELS: Record<string, Record<Lang, string>> = {
+  entretien: { fr: "Entretien", en: "Maintenance", ar: "الصيانة", es: "Mantenimiento" },
+  entretien_general: { fr: "Entretien général", en: "General maintenance", ar: "الصيانة العامة", es: "Mantenimiento general" },
+  ascenseur: { fr: "Ascenseur", en: "Elevator", ar: "المصعد", es: "Ascensor" },
+  gardiennage: { fr: "Gardiennage", en: "Security", ar: "الحراسة", es: "Vigilancia" },
+  eau_electricite: { fr: "Eau et électricité", en: "Water and electricity", ar: "الماء والكهرباء", es: "Agua y electricidad" },
+  eau: { fr: "Eau", en: "Water", ar: "الماء", es: "Agua" },
+  electricite: { fr: "Électricité", en: "Electricity", ar: "الكهرباء", es: "Electricidad" },
+  securite: { fr: "Sécurité", en: "Security services", ar: "الأمن", es: "Seguridad" },
+  nettoyage: { fr: "Nettoyage", en: "Cleaning", ar: "التنظيف", es: "Limpieza" },
+  jardin: { fr: "Jardin", en: "Garden", ar: "الحديقة", es: "Jardín" },
+  assurance: { fr: "Assurance", en: "Insurance", ar: "التأمين", es: "Seguro" },
+  travaux: { fr: "Travaux", en: "Works", ar: "الأشغال", es: "Obras" },
+  honoraires_syndic: { fr: "Honoraires du syndic", en: "Management fees", ar: "أتعاب السانديك", es: "Honorarios del administrador" },
+  frais_bancaires: { fr: "Frais bancaires", en: "Bank fees", ar: "المصاريف البنكية", es: "Gastos bancarios" },
+  autre: { fr: "Autre", en: "Other", ar: "أخرى", es: "Otro" },
+};
+const categoryLabel = (c: string | null | undefined, lang: Lang) => (c ? CATEGORY_LABELS[c]?.[lang] ?? c.replace(/_/g, " ") : "—");
 
 function mad(v: string | number, lang: Lang): string {
   const n = Number(v) || 0;
@@ -228,7 +258,7 @@ function TresorerieInner() {
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState(params.tab && ["accounts", "journal", "expenses", "reconciliation"].includes(params.tab) ? params.tab : "accounts");
   const [accounts, setAccounts] = useState<any[]>([]);
-  const [journal, setJournal] = useState<{ data: any[]; totals?: any }>({ data: [] });
+  const [journal, setJournal] = useState<{ data: any[]; totals?: any; total?: number; page?: number; pages?: number }>({ data: [] });
   const [expenses, setExpenses] = useState<any[]>([]);
   const [expenseFilter, setExpenseFilter] = useState("all");
   const [bankId, setBankId] = useState<string | null>(null);
@@ -251,10 +281,13 @@ function TresorerieInner() {
   const [payTarget, setPayTarget] = useState<any | null>(null);
   const [payForm, setPayForm] = useState({ paymentMethod: "virement", paymentReference: "", accountId: "" });
   const [rejectTarget, setRejectTarget] = useState<any | null>(null);
+  // An expense entered by mistake (draft, submitted or approved) could only be cancelled through the API.
+  const [cancelTarget, setCancelTarget] = useState<any | null>(null);
   const [importModal, setImportModal] = useState(false);
   const [importText, setImportText] = useState("");
   const [lineTarget, setLineTarget] = useState<any | null>(null);
   const [candidates, setCandidates] = useState<any[] | null>(null);
+  const [lineMatches, setLineMatches] = useState<any[]>([]);
   const idemKey = useRef<string>("");
 
   const load = useCallback(async () => {
@@ -262,18 +295,25 @@ function TresorerieInner() {
     try {
       const [acc, jr, ex] = await Promise.all([
         apiRequest<{ data: any[] }>("/treasury/accounts"),
-        apiRequest<{ data: any[]; totals: any }>("/treasury/journal?limit=100"),
+        apiRequest<{ data: any[]; totals: any; total: number; page: number; pages: number }>("/treasury/journal?limit=100"),
         apiRequest<{ data: any[] }>("/expenses?limit=100"),
       ]);
       setAccounts(acc.data ?? []);
-      setJournal({ data: jr.data ?? [], totals: jr.totals });
+      setJournal({ data: jr.data ?? [], totals: jr.totals, total: jr.total, page: jr.page ?? 1, pages: jr.pages ?? 1 });
       setExpenses(ex.data ?? []);
       const firstBank = (acc.data ?? []).find((a) => a.kind === "bank" && a.status === "active");
       const selectedBank = bankId ?? firstBank?.id ?? null;
       setBankId(selectedBank);
       if (selectedBank) {
-        const ln = await apiRequest<{ data: any[] }>(`/treasury/accounts/${selectedBank}/statement-lines`);
-        setLines(ln.data ?? []);
+        // Every line of the account: an old line left unmatched must stay
+        // reachable (the first page stopped at 100 lines).
+        const all: any[] = [];
+        for (let page = 1, pages = 1; page <= pages && page <= 50; page++) {
+          const ln = await apiRequest<{ data: any[]; pages?: number }>(`/treasury/accounts/${selectedBank}/statement-lines?limit=200&page=${page}`);
+          all.push(...(ln.data ?? []));
+          pages = ln.pages ?? 1;
+        }
+        setLines(all);
       }
     } catch {
       setLoadError(true);
@@ -282,6 +322,21 @@ function TresorerieInner() {
       setRefreshing(false);
     }
   }, [bankId]);
+
+  const loadMoreJournal = async () => {
+    if (busy) return;
+    const next = (journal.page ?? 1) + 1;
+    setBusy(true);
+    try {
+      // Appended without reloading the screen (a reload starts again at page 1).
+      const jr = await apiRequest<{ data: any[]; page: number; pages: number; total: number }>(`/treasury/journal?limit=100&page=${next}`);
+      setJournal((j) => ({ ...j, data: [...j.data, ...(jr.data ?? []).filter((e) => !j.data.some((x) => x.id === e.id))], page: jr.page ?? next, pages: jr.pages ?? j.pages, total: jr.total ?? j.total }));
+    } catch (e: any) {
+      Alert.alert(tr("error"), e?.message || tr("loadError"));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     load();
@@ -406,6 +461,18 @@ function TresorerieInner() {
     if (ok) setPayTarget(null);
   };
 
+  const submitCancel = async () => {
+    if (!cancelTarget || reason.trim().length < 3) {
+      Alert.alert(tr("error"), tr("cancelReasonRequired"));
+      return;
+    }
+    const ok = await run(() => apiRequest(`/expenses/${cancelTarget.id}/cancel`, "POST", { reason: reason.trim() }));
+    if (ok) {
+      setCancelTarget(null);
+      setReason("");
+    }
+  };
+
   const submitReject = async () => {
     if (!rejectTarget || reason.trim().length < 3) {
       Alert.alert(tr("error"), tr("rejectReasonRequired"));
@@ -442,9 +509,11 @@ function TresorerieInner() {
   const openLine = async (line: any) => {
     setLineTarget(line);
     setCandidates(null);
+    setLineMatches([]);
     try {
-      const res = await apiRequest<{ data: any[] }>(`/treasury/statement-lines/${line.id}/candidates`);
+      const res = await apiRequest<{ data: any[]; matches?: any[] }>(`/treasury/statement-lines/${line.id}/candidates`);
       setCandidates(res.data ?? []);
+      setLineMatches(res.matches ?? []);
     } catch {
       setCandidates([]);
     }
@@ -607,6 +676,14 @@ function TresorerieInner() {
                   </TouchableOpacity>
                 ))
               )}
+              {journal.total != null && journal.total > journal.data.length && (
+                <>
+                  <Text style={[styles.cardSub, { color: colors.mutedForeground, textAlign: "center" }]}>
+                    {tr("shownOf").replace("{n}", String(journal.data.length)).replace("{total}", String(journal.total))}
+                  </Text>
+                  <Btn busy={busy} color={colors.primary} label={tr("showMore")} icon="chevrons-down" onPress={loadMoreJournal} />
+                </>
+              )}
             </>
           )}
 
@@ -644,7 +721,7 @@ function TresorerieInner() {
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.cardTitle, { color: colors.foreground }]}>{x.label}</Text>
                         <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>
-                          {x.reference} · {x.supplierName ?? x.prestataireName ?? "—"} · {x.category}
+                          {x.reference} · {x.supplierName ?? x.prestataireName ?? "—"} · {categoryLabel(x.category, L)}
                         </Text>
                         <Text style={[styles.cardSub, { color: x.status === "paid" ? colors.success : x.status === "rejected" || x.status === "cancelled" ? colors.danger : colors.warning }]}>
                           {tr(`st_${x.status}` as keyof typeof S)}
@@ -677,6 +754,9 @@ function TresorerieInner() {
                           }}
                         />
                       )}
+                      {canWrite && ["draft", "submitted", "approved"].includes(x.status) && (
+                        <Btn busy={busy} label={tr("cancel")} color={colors.danger} onPress={() => { setCancelTarget(x); setReason(""); }} />
+                      )}
                     </View>
                   </View>
                 ))
@@ -702,7 +782,7 @@ function TresorerieInner() {
                     <Text style={[styles.empty, { color: colors.mutedForeground }]}>{tr("empty")}</Text>
                   ) : (
                     lines.map((l) => (
-                      <TouchableOpacity key={l.id} style={[styles.card, card]} onPress={() => canWrite && openLine(l)} disabled={!canWrite || l.status === "matched" || l.status === "ignored"}>
+                      <TouchableOpacity key={l.id} style={[styles.card, card]} onPress={() => canWrite && openLine(l)} disabled={!canWrite}>
                         <View style={styles.row}>
                           <View style={{ flex: 1 }}>
                             <Text style={[styles.cardTitle, { color: colors.foreground }]}>{l.label}</Text>
@@ -767,7 +847,7 @@ function TresorerieInner() {
         <TextInput style={input} placeholder={tr("amount")} placeholderTextColor={colors.mutedForeground} keyboardType="decimal-pad" value={expenseForm.amount} onChangeText={(v) => setExpenseForm((f) => ({ ...f, amount: v }))} />
         <TextInput style={input} placeholder={tr("invoiceNumber")} placeholderTextColor={colors.mutedForeground} value={expenseForm.invoiceNumber} onChangeText={(v) => setExpenseForm((f) => ({ ...f, invoiceNumber: v }))} />
         <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>{tr("category")}</Text>
-        <Chips colors={colors} value={expenseForm.category} onChange={(k) => setExpenseForm((f) => ({ ...f, category: k }))} options={EXPENSE_CATEGORIES.map((c) => ({ key: c, label: c.replace(/_/g, " ") }))} />
+        <Chips colors={colors} value={expenseForm.category} onChange={(k) => setExpenseForm((f) => ({ ...f, category: k }))} options={EXPENSE_CATEGORIES.map((c) => ({ key: c, label: categoryLabel(c, L) }))} />
         <TouchableOpacity style={[styles.card, card, styles.row]} onPress={attachInvoice}>
           <Feather name={expenseForm.proofUrl ? "check-circle" : "paperclip"} size={16} color={expenseForm.proofUrl ? colors.success : colors.primary} />
           <Text style={{ color: colors.foreground }}>{expenseForm.proofUrl ? tr("invoiceAttached") : tr("attachInvoice")}</Text>
@@ -805,6 +885,12 @@ function TresorerieInner() {
         <Btn busy={busy} label={tr("reject")} color={colors.danger} onPress={submitReject} />
       </Sheet>
 
+      {/* Cancel an expense */}
+      <Sheet colors={colors} bottomInset={insets.bottom} closeLabel={tr("cancel")} visible={!!cancelTarget} title={tr("cancelExpense")} onClose={() => setCancelTarget(null)}>
+        <TextInput style={[...input, { minHeight: 80 }]} multiline placeholder={tr("cancelReason")} placeholderTextColor={colors.mutedForeground} value={reason} onChangeText={setReason} />
+        <Btn busy={busy} label={tr("cancelExpense")} color={colors.danger} onPress={submitCancel} />
+      </Sheet>
+
       {/* Import a bank statement */}
       <Sheet colors={colors} bottomInset={insets.bottom} closeLabel={tr("cancel")} visible={importModal} title={tr("importStatement")} onClose={() => setImportModal(false)}>
         <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>{tr("importHint")}</Text>
@@ -819,6 +905,37 @@ function TresorerieInner() {
             {formatDay(lang, lineTarget.valueDate)} · {lineTarget.label} · {mad(lineTarget.amount, L)}
           </Text>
         )}
+        {lineMatches.length > 0 && (
+          <>
+            <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>{tr("lineMatches")}</Text>
+            {lineMatches.map((m) => (
+              <View key={m.id} style={[styles.card, card, styles.row]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.cardTitle, { color: colors.foreground }]}>{m.entryNumber} · {formatDay(lang, m.entryDate)}</Text>
+                  <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>{m.label} · {mad(m.amount, L)}</Text>
+                </View>
+                <Btn busy={busy} label={tr("unmatch")} color={colors.danger} icon="x-circle"
+                  onPress={() => Alert.alert(tr("unmatch"), tr("unmatchConfirm"), [
+                    { text: tr("cancel"), style: "cancel" },
+                    { text: tr("unmatch"), style: "destructive", onPress: async () => {
+                      const ok = await run(() => apiRequest(`/treasury/reconciliation/matches/${m.id}`, "DELETE"));
+                      if (ok) setLineTarget(null);
+                    } },
+                  ])}
+                />
+              </View>
+            ))}
+          </>
+        )}
+        {lineTarget && (lineTarget.status === "anomaly" || lineTarget.status === "ignored") && (
+          <Btn busy={busy} label={tr("resetLine")} color={colors.primary} icon="rotate-ccw"
+            onPress={async () => {
+              const ok = await run(() => apiRequest(`/treasury/statement-lines/${lineTarget.id}/status`, "POST", { status: "unmatched" }));
+              if (ok) setLineTarget(null);
+            }}
+          />
+        )}
+        {lineTarget && ["unmatched", "partial"].includes(lineTarget.status) && (<>
         <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>{tr("candidates")}</Text>
         {candidates === null ? (
           <ActivityIndicator />
@@ -857,6 +974,7 @@ function TresorerieInner() {
             }
           }}
         />
+        </>)}
       </Sheet>
     </View>
   );

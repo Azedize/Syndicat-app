@@ -41,6 +41,8 @@ export const GOVERNANCE_ERRORS: ErrorEntries = {
   "Ouvrez d'abord les candidatures": ["OPEN_CANDIDACY_FIRST", "Open applications first.", "افتح باب الترشيح أولًا."],
   "Fixez les dates du second tour avant d'ouvrir le vote": ["RUNOFF_DATES_REQUIRED", "Set the second round dates before opening the vote.", "حدّد تواريخ الجولة الثانية قبل فتح التصويت."],
   "Candidat ou abstention requis": ["CHOICE_REQUIRED", "Choose a candidate or abstain.", "اختر مترشحًا أو امتنع عن التصويت."],
+  "Vous avez déjà voté": ["ALREADY_VOTED", "You have already given this opinion.", "لقد أبديت هذا الرأي بالفعل."],
+  "Cette action est réservée aux copropriétaires actifs": ["OWNERS_ONLY", "This action is reserved for active co-owners.", "هذا الإجراء مخصص للملاك النشطين."],
   "Vous avez déjà voté pour cette élection": ["ALREADY_VOTED", "You have already voted in this election.", "لقد صوّتت بالفعل في هذا الانتخاب."],
   "Mandataire requis": ["PROXY_HOLDER_REQUIRED", "A proxy holder is required.", "الوكيل مطلوب."],
   "Mandataire introuvable": ["PROXY_HOLDER_NOT_FOUND", "Proxy holder not found.", "الوكيل غير موجود."],

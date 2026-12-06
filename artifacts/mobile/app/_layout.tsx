@@ -11,6 +11,7 @@ import { NotoKufiArabic_500Medium, NotoKufiArabic_600SemiBold } from "@expo-goog
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider, router, Slot, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import * as SystemUI from "expo-system-ui";
 import React, { useEffect, useMemo } from "react";
 import { Platform, StatusBar, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -21,6 +22,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
 import { NotificationManager } from "@/features/notifications/components/NotificationManager";
 import SubscriptionBanner from "@/features/subscriptions/components/SubscriptionBanner";
+import ReadOnlyBanner from "@/features/subscriptions/components/ReadOnlyBanner";
 import { ToastContainer } from "@/components/ToastContainer";
 import { TextPromptHost } from "@/components/ui/TextPrompt";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
@@ -130,6 +132,7 @@ function AuthGate() {
   return (
     <View style={{ flex: 1, direction } as any}>
       {user && !inAuthRoute && <SubscriptionBanner />}
+      {user && !inAuthRoute && <ReadOnlyBanner />}
       <Slot />
       {user && !inAuthRoute && <NotificationManager />}
       <ToastContainer />
@@ -180,6 +183,11 @@ function NavigationTheme({ children }: { children: React.ReactNode }) {
     }),
     [base, isDark, colors],
   );
+  // The native window stayed white under the status and navigation bars: in dark
+  // mode the light status-bar icons were invisible on a white band (6 December 2026).
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
+  }, [colors.background]);
   return (
     <NavigationThemeProvider value={value}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />

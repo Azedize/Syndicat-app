@@ -10,6 +10,7 @@ import {
   isNull,
 } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../../middleware/auth.js";
+import { isoDateSchema } from "../../lib/dateSchemas.js";
 /**
  * P6 — Improvement Ideas & Voting
  * Rules:
@@ -81,15 +82,27 @@ router.get("/ideas", requireAuth, async (req, res) => {
 });
 
 // POST /ideas — submit a new idea
+// Categories the app offers, plus the older « general » default.
+const IDEA_CATEGORIES = ["infrastructure", "security", "environment", "services", "finances", "community", "other", "general"];
+
 router.post("/ideas", requireAuth, async (req, res) => {
   try {
     const user = req.user!;
     const { title, description, category, voteDeadline } = req.body;
 
-    if (!title?.trim() || !description?.trim()) {
+    if (typeof title !== "string" || typeof description !== "string" || !title.trim() || !description.trim()) {
       return void res
         .status(400)
         .json({ error: "Le titre et la description sont obligatoires" });
+    }
+    // Length, category and deadline were stored as sent (any text, a past or unreadable deadline).
+    const invalid = (error: string) => void res.status(400).json({ error, code: "INVALID_IDEA" });
+    if (title.trim().length > 150) return invalid("Le titre est trop long (150 caractères au plus)");
+    if (description.trim().length > 3000) return invalid("La description est trop longue (3000 caractères au plus)");
+    if (category !== undefined && category !== null && !IDEA_CATEGORIES.includes(String(category))) return invalid("Catégorie d'idée inconnue");
+    if (voteDeadline !== undefined && voteDeadline !== null && voteDeadline !== "") {
+      if (!isoDateSchema.safeParse(voteDeadline).success) return invalid("Date limite de vote invalide (AAAA-MM-JJ)");
+      if (String(voteDeadline) < new Date().toISOString().slice(0, 10)) return invalid("La date limite de vote est déjà passée");
     }
     if (user.role !== "super_admin" && !user.syndicateId) {
       return void res

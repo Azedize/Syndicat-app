@@ -14,6 +14,7 @@ import {
   sql,
   count,
   inArray,
+  ne,
 } from "drizzle-orm";
 import { requireAuth, requireRole, requireOperationalAccess, BCRYPT_COST } from "../../middleware/auth.js";
 import { sendTransactionalEmail } from "../../lib/email/emailService.js";
@@ -144,7 +145,7 @@ router.post(
   requireOperationalAccess,
   async (req, res) => {
     const schema = z.object({
-      name: z.string().min(1),
+      name: z.string().trim().min(1),
       email: z.string().email(),
       phone: z.string().default(""),
       profession: z.string().default(""),
@@ -364,8 +365,8 @@ router.put(
   async (req, res) => {
     const id = String(req.params.id) as string;
     const schema = z.object({
-      name: z.string().min(1).optional(),
-      email: z.string().email().optional(),
+      name: z.string().trim().min(1).optional(),
+      email: z.string().trim().toLowerCase().email().optional(),
       phone: z.string().optional(),
       profession: z.string().optional(),
     });
@@ -394,6 +395,21 @@ router.put(
       if (!isSameSyndicate(req, member.syndicateId ?? "")) {
         res.status(403).json({ error: "Accès refusé" });
         return;
+      }
+      // Same rules as on creation: one record per address and syndicate (the
+      // unique index answered 500 here), reserved domains refused in production.
+      if (result.data.email && result.data.email !== member.email.toLowerCase()) {
+        if (reservedEmailRefused(result.data.email)) return void res.status(400).json(RESERVED_EMAIL_ERROR);
+        const [taken] = await db
+          .select({ id: membersTable.id })
+          .from(membersTable)
+          .where(and(sql`lower(${membersTable.email}) = ${result.data.email}`, eq(membersTable.syndicateId, member.syndicateId!), ne(membersTable.id, id)))
+          .limit(1);
+        if (taken) {
+          return void res
+            .status(409)
+            .json({ error: "Un copropriétaire avec cet email existe déjà dans ce syndicat", code: "MEMBER_EMAIL_EXISTS" });
+        }
       }
       const ownershipCondition =
         req.user!.role === "super_admin"

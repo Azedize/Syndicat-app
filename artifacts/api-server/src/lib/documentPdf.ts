@@ -86,6 +86,20 @@ async function saveToLocalDisk(buffer: Buffer, filename: string): Promise<string
 /** A Moroccan account number is a 24-digit RIB; anything else entered is an IBAN. */
 const bankIdLabel = (v: string) => (/^\d{24}$/.test(v.replace(/\s/g, "")) ? "RIB" : "IBAN");
 
+
+/** Lot types as printed on certificates (the stored value is a key). */
+const LOT_TYPE_FR: Record<string, string> = { appartement: "Appartement", studio: "Studio", duplex: "Duplex", local: "Local", bureau: "Bureau", commerce: "Local commercial", parking: "Parking", cave: "Cave" };
+
+/** Address parts joined once: « 184 Rue …, Fès » + « Fès » stays « 184 Rue …, Fès ». */
+function joinAddress(...parts: (string | null | undefined)[]): string {
+  return parts.reduce<string>((acc, part) => {
+    const p = (part ?? "").trim();
+    if (!p) return acc;
+    if (acc.toLowerCase().split(",").map((x) => x.trim()).includes(p.toLowerCase())) return acc;
+    return acc ? `${acc}, ${p}` : p;
+  }, "");
+}
+
 export async function readLocalDocFile(uuid: string, filename: string): Promise<Buffer> {
   const filepath = path.join(LOCAL_DOCS_TMP, uuid, filename);
   return fs.readFile(filepath);
@@ -1851,7 +1865,8 @@ async function buildDocDef(template: DocumentTemplate, input: DocumentInput): Pr
           {
             stack: [
               ...(footerStatus ? [{
-                text: `● ${footerStatus.label}`,
+                // No bullet glyph: the PDF font drew it over the first letter.
+                text: footerStatus.label,
                 fontSize: 6, bold: true,
                 color: footerStatus.color,
                 alignment: "center" as const,
@@ -1914,7 +1929,8 @@ async function buildDocDef(template: DocumentTemplate, input: DocumentInput): Pr
         // Right: ref + date
         {
           stack: [
-            { text: _dn || "", fontSize: 7, bold: true, color: BRAND.ink, alignment: "right" as const },
+            // Never split the reference over two lines (« ATT-PRO-2026-000 / 1 »).
+            { text: _dn || "", fontSize: 7, bold: true, color: BRAND.ink, alignment: "right" as const, noWrap: true },
             { text: _td || "", fontSize: 6.5, color: BRAND.muted, alignment: "right" as const, margin: [0,2,0,0] },
             ...(_ver ? [{ text: _ver, fontSize: 6, color: BRAND.mutedLight, alignment: "right" as const, margin: [0,2,0,0] }] : []),
           ],
@@ -3271,8 +3287,8 @@ async function buildDocDef(template: DocumentTemplate, input: DocumentInput): Pr
       const attBirthDate      = (input._memberBirthDate as string) || "—";
       const attNationality    = (input._memberNationality as string) || "Marocaine";
       const attPhone          = (input._memberPhone as string) || "—";
-      const attMemberAddress  = (input._memberAddress as string) || [propAddress, propCity].filter(Boolean).join(", ") || "—";
-      const attOwnershipShare = tantiemes !== "—" ? `${tantiemes} ‰` : "—";
+      const attMemberAddress  = (input._memberAddress as string) || joinAddress(propAddress, propCity) || "—";
+      const attOwnershipShare = tantiemes; // « 117 / 2011 » (real total, no per-mille sign)
       const attAvatarUrl      = (input._memberAvatarUrl as string) || "";
 
       // Land registry / page-2 fields
@@ -3381,9 +3397,9 @@ async function buildDocDef(template: DocumentTemplate, input: DocumentInput): Pr
       const attBodyText = body || (
         `Le Syndicat de Copropriété ${syndInfo.name} atteste que ${member || "[NOM DU PROPRIÉTAIRE]"}` +
         (attMemberCIN !== "—" ? `, titulaire de la CIN N° ${attMemberCIN},` : "") +
-        ` est propriétaire du lot N° ${lotNum} de la résidence ${propName},` +
+        ` est propriétaire du lot N° ${lotNum} de la ${/^r[ée]sidence\b/i.test(propName) ? propName : `résidence ${propName}`},` +
         ` inscrit au Titre Foncier N° ${titreFoncier},` +
-        ` avec une quote-part de ${tantiemes !== "—" ? `${tantiemes} ‰` : "[tantièmes]"} tantièmes.` +
+        ` avec une quote-part de ${tantiemes !== "—" ? tantiemes : "[tantièmes]"} tantièmes.` +
         ` Cette attestation est établie sur la base des documents figurant au registre du syndicat` +
         ` et est valable pour la situation connue à ce jour.`
       );
@@ -3403,17 +3419,18 @@ async function buildDocDef(template: DocumentTemplate, input: DocumentInput): Pr
           title: "Bien",
           rows: [
             ["Lot", lotNum],
-            ["Type", input._lotType as string],
+            ["Type", LOT_TYPE_FR[String(input._lotType ?? "")] ?? (input._lotType as string)],
             ["Étage", attLotFloor],
-            ["Surface", attLotSurface !== "—" ? `${attLotSurface} m²` : null],
+            ["Surface", attLotSurface !== "—" ? (/m²$/.test(attLotSurface) ? attLotSurface : `${attLotSurface} m²`) : null],
             ["Tantièmes", tantiemes !== "—" ? `${tantiemes}` : null],
             ["Résidence", propName],
-            ["Adresse", [propAddress, propCity].filter(Boolean).join(", ")],
+            ["Adresse", joinAddress(propAddress, propCity)],
             ["Titre foncier", titreFoncier],
             ["Date d'acquisition", input.acquisitionDate as string],
           ],
         },
-        { kind: "text", text: body || (input.legalCertText as string) },
+        // The certifying sentence (with the share) was built but never printed: the certificate attested nothing.
+        { kind: "text", text: body || (input.legalCertText as string) || attBodyText },
       ], isArabic);
       break;
     }
@@ -3552,7 +3569,7 @@ async function buildDocDef(template: DocumentTemplate, input: DocumentInput): Pr
                 { text: "CERTIFICAT OFFICIEL DE PAIEMENT", fontSize: 5.5, color: BRAND.muted, alignment: "center" as const, characterSpacing: 0.4, margin: [0, 0, 0, 4] },
                 // Show "CERTIFICAT VALIDE" for live docs, warning chip only for draft/rejected
                 ...((paiStatusChip && ["draft", "rejected", "pending_review"].includes(paiDocStatus ?? ""))
-                  ? [{ text: `● ${paiStatusChip.label}`, fontSize: 7, bold: true, color: paiStatusChip.color, alignment: "center" as const, margin: [0, 2, 0, 0] as [number, number, number, number] }]
+                  ? [{ text: paiStatusChip.label, fontSize: 7, bold: true, color: paiStatusChip.color, alignment: "center" as const, margin: [0, 2, 0, 0] as [number, number, number, number] }]
                   : [{
                       table: {
                         widths: ["*"],

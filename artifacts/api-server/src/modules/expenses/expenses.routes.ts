@@ -20,6 +20,7 @@ import {
 import {
   loadScopedExpense,
   checkExpenseReferences,
+  checkDuplicateInvoice,
   alertApprovers,
   otherApprovers,
   inArrayStatus,
@@ -126,6 +127,7 @@ router.post("/expenses", requireAuth, requireFinanceAccess, async (req, res) => 
       if (existing) return void res.status(200).json({ data: existing, replayed: true, message: "Dépense déjà enregistrée" });
     }
     await checkExpenseReferences(sid, data);
+    await checkDuplicateInvoice(sid, data);
 
     if (!data.buildingId) {
       // A syndicate with a single building: the expense is that building's
@@ -218,6 +220,13 @@ router.patch("/expenses/:id", requireAuth, requireFinanceAccess, async (req, res
       budgetLineId: next.budgetLineId,
     };
     await checkExpenseReferences(sid, refs);
+    if (next.invoiceNumber !== undefined || next.supplierName !== undefined || next.prestataireId !== undefined) {
+      await checkDuplicateInvoice(sid, {
+        invoiceNumber: next.invoiceNumber ?? current.invoiceNumber,
+        supplierName: refs.supplierName ?? current.supplierName,
+        prestataireId: next.prestataireId ?? current.prestataireId,
+      }, id);
+    }
     if (next.prestataireId) next.supplierName ??= refs.supplierName;
     if (next.budgetLineId) next.buildingId ??= refs.buildingId;
     const changes: string[] = [];

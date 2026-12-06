@@ -1,4 +1,6 @@
 import { Feather } from "@expo/vector-icons";
+import { useFileTicket } from "@/hooks/useFileTicket";
+import { resolveMediaUrl } from "@/lib/media";
 import ScreenHeader from "@/components/ScreenHeader";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -251,6 +253,7 @@ const actionsFor = (e: { status: ElectionStatus; round?: number }) =>
     : NEXT_ACTIONS[e.status] ?? [];
 
 function ElectionsScreenInner() {
+  const fileTicket = useFileTicket();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -1828,7 +1831,7 @@ function ElectionsScreenInner() {
                   <ActivityIndicator size="small" color={colors.primary} />
                 ) : candPhoto ? (
                   <Image
-                    source={{ uri: candPhoto }}
+                    source={{ uri: resolveMediaUrl(candPhoto, fileTicket) ?? undefined }}
                     style={[
                       styles.avatar,
                       { width: 64, height: 64, borderRadius: 32 },
@@ -2382,10 +2385,13 @@ function CandidateAvatar({
   candidate: ApiCandidate;
   colors: any;
 }) {
-  if (c.photo) {
+  // Photos are private objects: the raw path showed an empty circle.
+  const ticket = useFileTicket();
+  const photo = resolveMediaUrl(c.photo, ticket);
+  if (photo) {
     return (
       <Image
-        source={{ uri: c.photo }}
+        source={{ uri: photo }}
         style={[styles.avatar, { backgroundColor: colors.muted }]}
       />
     );

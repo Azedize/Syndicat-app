@@ -135,11 +135,14 @@ export default function PartenairesScreen() {
   const [newDiscount, setNewDiscount] = useState("");
   const [newDescription, setNewDescription] = useState("");
 
-  // The server stores no status for a partner yet: without one, it follows the
-  // end date (expired once passed, active otherwise) instead of breaking the screen.
+  // The server stores a status (migration 0022). An offer whose end date has passed
+  // reads « expired » whatever was stored; an unknown status falls back to active.
   const today = new Date().toISOString().slice(0, 10);
   const partners = useMemo(
-    () => storedPartners.map((p) => (STATUS_CFG[p.status] ? p : { ...p, status: (p.endDate && p.endDate < today ? "expired" : "active") as Partner["status"] })),
+    () => storedPartners.map((p) => {
+      if (p.endDate && p.endDate < today) return { ...p, status: "expired" as Partner["status"] };
+      return STATUS_CFG[p.status] ? p : { ...p, status: "active" as Partner["status"] };
+    }),
     [storedPartners, today],
   );
 

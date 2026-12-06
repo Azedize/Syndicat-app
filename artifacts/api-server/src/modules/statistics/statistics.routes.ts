@@ -431,6 +431,8 @@ router.get(
           memberId: p.ownerId ?? "",
           memberName: (p.ownerId && ownerName.get(p.ownerId)) || "—",
           label: label(p.type, p.period),
+          // The French label was shown as is in every language: the app composes its own.
+          type: p.type ?? null,
           period: p.period,
           amount: Number(p.amount),
           dueDate: p.dueDate,
@@ -447,6 +449,7 @@ router.get(
           memberId: a.ownerId ?? "",
           memberName: (a.ownerId && ownerName.get(a.ownerId)) || "—",
           label: label(a.type, a.period),
+          type: a.type ?? null,
           period: a.period,
           amount: Number(a.outstanding),
           dueDate: a.dueDate,
@@ -478,11 +481,13 @@ router.get(
       const [
         syndicates,
         allMembers,
-        allCotisations,
         allTickets,
         allCaisse,
         allElections,
         admins,
+        collection,
+        buildingCounts,
+        syndicAccounts,
       ] = await Promise.all([
         db
           .select()
@@ -494,12 +499,6 @@ router.get(
             status: membersTable.status,
           })
           .from(membersTable),
-        db
-          .select({
-            syndicateId: cotisationsTable.syndicateId,
-            status: cotisationsTable.status,
-          })
-          .from(cotisationsTable),
         db
           .select({
             syndicateId: supportTicketsTable.syndicateId,
@@ -525,7 +524,41 @@ router.get(
         db
           .select({ id: usersTable.id, name: usersTable.name })
           .from(usersTable),
+        // Collection rate as everywhere else (lib/finance-metrics collectionRate):
+        // validated paid ÷ called, calls for funds not cancelled. The legacy
+        // `cotisations` table read before held 7 rows for 2 condominiums, so 64 of 66
+        // showed 0 % and « Critique ».
+        db
+          .select({
+            syndicateId: buildingsTable.syndicateId,
+            called: sql<string>`COALESCE(SUM(${appelsDeFondsTable.amount}), 0)`,
+            paid: sql<string>`COALESCE(SUM(${appelsDeFondsTable.amountPaid}), 0)`,
+          })
+          .from(appelsDeFondsTable)
+          .innerJoin(buildingsTable, eq(buildingsTable.id, appelsDeFondsTable.buildingId))
+          .where(sql`${appelsDeFondsTable.status} <> 'cancelled'`)
+          .groupBy(buildingsTable.syndicateId),
+        db
+          .select({ syndicateId: buildingsTable.syndicateId, n: sql<number>`count(*)::int` })
+          .from(buildingsTable)
+          .groupBy(buildingsTable.syndicateId),
+        // Most condominiums have no admin_id: name their syndic account instead of « N/A ».
+        db
+          .select({ syndicateId: usersTable.syndicateId, name: usersTable.name })
+          .from(usersTable)
+          .where(and(eq(usersTable.role, "syndicate_admin"), eq(usersTable.status, "active")))
+          .orderBy(usersTable.createdAt),
       ]);
+
+      const rateBySyndicate = new Map(
+        collection.map((c) => {
+          const called = toCents(c.called);
+          return [c.syndicateId, called > 0 ? Math.round((toCents(c.paid) / called) * 100) : null] as const;
+        }),
+      );
+      const buildingsBySyndicate = new Map(buildingCounts.map((b) => [b.syndicateId, Number(b.n)]));
+      const syndicBySyndicate = new Map<string, string>();
+      for (const a of syndicAccounts) if (a.syndicateId && !syndicBySyndicate.has(a.syndicateId)) syndicBySyndicate.set(a.syndicateId, a.name);
 
       const enriched = syndicates.map((sy) => {
         const syMembers = allMembers.filter((m) => m.syndicateId === sy.id);
@@ -533,14 +566,8 @@ router.get(
           (m) => m.status === "active",
         ).length;
 
-        const syCotisations = allCotisations.filter(
-          (c) => c.syndicateId === sy.id,
-        );
-        const paidCot = syCotisations.filter((c) => c.status === "paid").length;
-        const cotisationRate =
-          syCotisations.length > 0
-            ? Math.round((paidCot / syCotisations.length) * 100)
-            : 0;
+        // null when nothing was ever called: no rate rather than a false 0 %.
+        const cotisationRate = rateBySyndicate.get(sy.id) ?? null;
 
         const openTickets = allTickets.filter(
           (t) => t.syndicateId === sy.id && t.status === "open",
@@ -562,8 +589,9 @@ router.get(
           : null;
 
         let status: "healthy" | "warning" | "critical" = "healthy";
-        if (cotisationRate < 70 || openTickets > 15) status = "critical";
-        else if (cotisationRate < 80 || openTickets > 7) status = "warning";
+        const rate = cotisationRate ?? 100; // no call for funds: judged on tickets only
+        if (rate < 70 || openTickets > 15) status = "critical";
+        else if (rate < 80 || openTickets > 7) status = "warning";
 
         return {
           id: sy.id,
@@ -577,9 +605,12 @@ router.get(
           pendingElections,
           openTickets,
           status,
-          adminName: adminUser?.name ?? "N/A",
+          adminName: adminUser?.name ?? syndicBySyndicate.get(sy.id) ?? null,
           adminId: sy.adminId ?? null,
           syStatus: sy.status,
+          city: sy.city ?? null,
+          registrationNumber: sy.registrationNumber ?? null,
+          buildingsCount: buildingsBySyndicate.get(sy.id) ?? 0,
         };
       });
 

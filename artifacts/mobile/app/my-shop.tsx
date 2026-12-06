@@ -38,6 +38,7 @@ import { useToast } from "@/context/ToastContext";
 import { marketplace } from "@/features/marketplace/api";
 import { getApiBaseUrl } from "@/services/api";
 import { ErrorState, LoadingState } from "@/components/DataState";
+import { currencyUnit, perDayUnit } from "@/lib/currency";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -586,7 +587,7 @@ export default function MyShopScreen() {
           })()}
           <View style={{ flex: 1 }}>
             <Text style={[styles.productName, { color: colors.foreground }]}>{p.name}</Text>
-            <Text style={[styles.productPrice, { color: colors.tint }]}>{formatMAD(p.price, lang)} {lang === "ar" ? "د.م." : "MAD"}</Text>
+            <Text style={[styles.productPrice, { color: colors.tint }]}>{formatMAD(p.price, lang)} {currencyUnit(lang)}</Text>
             <Text style={[styles.productMeta, { color: colors.mutedForeground }]}>
               {CATEGORY_LABELS[p.category]?.[lang] ?? p.category} · {p.viewCount ?? 0} {shopText("viewCount", lang)}
               {p.status === "reserved" ? ` · ${shopText("reservedBy", lang)} ${p.reservedByName ?? shopText("resident", lang)}` : ""}
@@ -913,7 +914,7 @@ export default function MyShopScreen() {
             <View style={styles.conditionRow}>
               {PROMO_TYPES.map((pt) => (
                 <TouchableOpacity key={pt.value} style={[styles.conditionChip, { borderColor: sponsorType === pt.value ? "#1F8A9A" : colors.border }, sponsorType === pt.value && { backgroundColor: "#1F8A9A15" }]} onPress={() => setSponsorType(pt.value)}>
-                  <Text style={[styles.conditionChipText, { color: sponsorType === pt.value ? "#1F8A9A" : colors.foreground }]}>{shopText(pt.labelKey, lang)} · {pt.ratePerDay} MAD/j</Text>
+                  <Text style={[styles.conditionChipText, { color: sponsorType === pt.value ? "#1F8A9A" : colors.foreground }]}>{shopText(pt.labelKey, lang)} · {pt.ratePerDay} {perDayUnit(lang)}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -923,7 +924,7 @@ export default function MyShopScreen() {
 
             <View style={[styles.infoBox, { backgroundColor: "#1F8A9A10", borderColor: "#1F8A9A30" }]}>
               <Feather name="tag" size={14} color="#1F8A9A" />
-              <Text style={[styles.infoText, { color: "#1F8A9A" }]}>{shopText("amountDue", lang)} : {formatMAD(sponsorEstimatedAmount, lang)} {lang === "ar" ? "د.م." : "MAD"}</Text>
+              <Text style={[styles.infoText, { color: "#1F8A9A" }]}>{shopText("amountDue", lang)} : {formatMAD(sponsorEstimatedAmount, lang)} {currencyUnit(lang)}</Text>
             </View>
 
             <Text style={[styles.fieldLabel, { color: colors.foreground }]}>{shopText("paymentMethod", lang)}</Text>

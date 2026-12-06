@@ -23,6 +23,8 @@ import { useColors } from "@/hooks/useColors";
 import { ErrorState, LoadingState } from "@/components/DataState";
 
 import { formatDay } from "@/lib/formatDay";
+import { localizeAuditDetails } from "@/lib/auditDetails";
+import { auditEntityLabel } from "@/lib/auditLabels";
 interface AuditLog {
   id: string;
   userId: string;
@@ -120,6 +122,8 @@ const ACTION_LABELS: Record<string, Record<LangCode, string>> = {
 
 const ENTITY_LABELS: Record<string, Record<LangCode, string>> = {
   user: { fr: "compte", en: "account", ar: "حساب", es: "cuenta" },
+  subscription: { fr: "abonnement", en: "subscription", ar: "اشتراك", es: "suscripción" },
+  subscription_payment: { fr: "paiement d'abonnement", en: "subscription payment", ar: "دفع الاشتراك", es: "pago de suscripción" },
   member: { fr: "membre", en: "member", ar: "عضو", es: "miembro" },
   meeting: { fr: "réunion", en: "meeting", ar: "اجتماع", es: "reunión" },
   document: { fr: "document", en: "document", ar: "وثيقة", es: "documento" },
@@ -158,13 +162,15 @@ const VALUE_LABELS: Record<string, Record<LangCode, string>> = {
   inactive: { fr: "Inactif", en: "Inactive", ar: "غير نشط", es: "Inactivo" },
   suspended: { fr: "Suspendu", en: "Suspended", ar: "موقوف", es: "Suspendido" },
   pending: { fr: "En attente", en: "Pending", ar: "قيد الانتظار", es: "Pendiente" },
+  cancelled: { fr: "Résilié", en: "Cancelled", ar: "ملغى", es: "Cancelada" },
 };
 
 const humanize = (code: string) => {
   const t = code.replace(/[._]/g, " ").trim().toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
-const entityLabel = (entity: string, lang: LangCode) => ENTITY_LABELS[entity]?.[lang] ?? entity.replace(/_/g, " ");
+// Entities missing here (org chart, bank lines…) showed « org structure »: fall back on the shared list.
+const entityLabel = (entity: string, lang: LangCode) => ENTITY_LABELS[entity]?.[lang] ?? auditEntityLabel(entity, lang);
 
 // Entity types as the API writes them in the log.
 const ENTITY_FILTERS: Array<{ key: string; labelKey: string; entities: string[] }> = [
@@ -290,7 +296,7 @@ function JournalAuditScreenInner() {
         </View>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }}>
           <Feather name="lock" size={40} color={colors.mutedForeground} />
-          <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 14 }}>Accès réservé aux administrateurs</Text>
+          <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 14 }}>{t("accessRestricted")}</Text>
         </View>
       </View>
     );
@@ -387,7 +393,7 @@ function JournalAuditScreenInner() {
                   {log.details ? (
                     <Text style={[styles.details, { color: colors.mutedForeground }]} numberOfLines={2}>{(["update_role", "update_status"].includes(log.action.toLowerCase()) && VALUE_LABELS[log.details.trim()]
                       ? VALUE_LABELS[log.details.trim()][lang]
-                      : log.details.replace(/\b(super_admin|syndicate_admin|member|tenant|active|inactive|suspended|pending)\)/g, (_m, r: string) => `${VALUE_LABELS[r][lang]})`)
+                      : localizeAuditDetails(log.details, lang).replace(/\b(super_admin|syndicate_admin|member|tenant|active|inactive|suspended|pending|cancelled)\)/g, (_m, r: string) => `${VALUE_LABELS[r][lang]})`)
                     ).replace(/\b(\d{4}-\d{2}-\d{2})(?:T[\d:.]+Z?)?\b/g, (_m, d: string) => formatDay(lang, d))}</Text>
                   ) : null}
                 </View>

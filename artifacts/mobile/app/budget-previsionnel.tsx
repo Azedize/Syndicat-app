@@ -18,7 +18,7 @@ import { apiRequest } from "@/lib/api";
 import { ticketedUrl } from "@/services/api";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
-import { useLanguage } from "@/context/LanguageContext";
+import { getLastLanguage, useLanguage } from "@/context/LanguageContext";
 import { useToast } from "@/context/ToastContext";
 import RoleGuard from "@/components/RoleGuard";
 import { useBreakpoints } from "@/hooks/useBreakpoints";
@@ -27,6 +27,8 @@ import ScreenHeader from "@/components/ScreenHeader";
 import FilterChips from "@/components/FilterChips";
 import { IconButton } from "@/components/ui";
 import { ErrorState, LoadingState } from "@/components/DataState";
+import { currencyUnit } from "@/lib/currency";
+import { localeOf } from "@/hooks/useFormat";
 
 type TabType = "vue_ensemble" | "recettes" | "depenses" | "comparatif";
 
@@ -52,7 +54,8 @@ function defaultBudget<T extends { year: number; status: string }>(list: T[]): T
   return sameYear.find((b) => b.status !== "draft") ?? sameYear[0];
 }
 
-const fmt = (n: number) => new Intl.NumberFormat("fr-MA", { style: "decimal", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + " MAD";
+// Was French grouping and « MAD » in every language (« 70.455,14 MAD » in Arabic, 6 December 2026).
+const fmt = (n: number) => new Intl.NumberFormat(localeOf(getLastLanguage()), { style: "decimal", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + " " + currencyUnit(getLastLanguage());
 const pct = (realise: number, prevu: number) => prevu > 0 ? Math.min(100, Math.round((realise / prevu) * 100)) : 0;
 
 // Le budget prévisionnel est accessible aux administrateurs et au trésorier (gestion)

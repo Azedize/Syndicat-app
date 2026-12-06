@@ -10,8 +10,8 @@ import { AppState, type AppStateStatus } from "react-native";
 export function useAppActive(): boolean {
   const [active, setActive] = useState(AppState.currentState !== "background" && AppState.currentState !== "inactive");
   useEffect(() => {
-    const sub = AppState.addEventListener("change", (state: AppStateStatus) => setActive(state === "active"));
-    return () => sub.remove();
+      const sub = AppState.addEventListener("change", (state: AppStateStatus) => setActive(state === "active"));
+      return () => sub.remove();
   }, []);
   return active;
 }

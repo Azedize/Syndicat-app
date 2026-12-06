@@ -60,7 +60,12 @@ export const budgetLineSchema = z.object({
   amountQ3: budgetAmount.optional(),
   amountQ4: budgetAmount.optional(),
   prestataireId: z.string().min(1).nullable().optional(),
-});
+}).refine(
+  // The quarters shown on the budget PDF must add up to the annual amount.
+  (l) => [l.amountQ1, l.amountQ2, l.amountQ3, l.amountQ4].some((q) => q === undefined)
+    || Math.round([l.amountQ1, l.amountQ2, l.amountQ3, l.amountQ4].reduce((s, q) => s + Math.round(Number(q) * 100), 0)) === Math.round(Number(l.amountAnnual) * 100),
+  { message: "Les quatre trimestres d'une ligne doivent faire son montant annuel." },
+);
 
 export const createBudgetSchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100),

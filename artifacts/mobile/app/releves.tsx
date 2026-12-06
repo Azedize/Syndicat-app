@@ -14,6 +14,9 @@ import { ErrorState } from "@/components/DataState";
 import { ActionButton, ChoiceChips, FieldLabel, FormSheet, formStyles } from "@/components/FormSheet";
 
 import { isValidYmd } from "@/lib/dateInput";
+import { currencyUnit } from "@/lib/currency";
+import { getLastLanguage } from "@/context/LanguageContext";
+import { localeOf } from "@/hooks/useFormat";
 /**
  * Bank statements of one account and their reconciliation. A statement is
  * what the bank issued (period, printed balances, lines). The server computes
@@ -78,7 +81,8 @@ const S = {
 } as const;
 
 const CATS = { out: ["frais_bancaires", "agios", "regularisation"], in: ["interets_bancaires", "regularisation"] };
-const fmt = (v: string | number) => `${Number(v).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
+// Was always French grouping and « MAD », whatever the reader's language.
+const fmt = (v: string | number) => `${Number(v).toLocaleString(localeOf(getLastLanguage()), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currencyUnit(getLastLanguage())}`;
 const isDate = (v: string) => isValidYmd(v);
 const signed = (v: string) => {
   const x = v.replace(/\s/g, "").replace(",", ".");

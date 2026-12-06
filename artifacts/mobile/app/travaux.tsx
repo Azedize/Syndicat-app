@@ -12,6 +12,8 @@ import { useColors } from "@/hooks/useColors";
 import { useFormat } from "@/hooks/useFormat";
 import { useToast } from "@/context/ToastContext";
 import { apiRequest } from "@/lib/api";
+import * as Linking from "expo-linking";
+import { ticketedUrl } from "@/services/api";
 import { pickAndUploadInvoice, pickAndUploadPdf, pickAndUploadPhoto } from "@/lib/upload";
 import { prestataires as prestatairesApi, type ApiPrestataire } from "@/features/providers/api";
 import { travaux as travauxApi } from "@/features/providers/api";
@@ -180,6 +182,11 @@ const STRINGS = {
   statusPendingValidation: { fr: "À valider", en: "Pending validation", ar: "بانتظار التصديق", es: "Pendiente de validación" },
   assignAction: { fr: "Assigner un prestataire", en: "Assign a provider", ar: "تعيين مزود", es: "Asignar proveedor" },
   reportAction: { fr: "Soumettre le rapport", en: "Submit report", ar: "إرسال التقرير", es: "Enviar informe" },
+  docsTitle: { fr: "Documents", en: "Documents", ar: "الوثائق", es: "Documentos" },
+  docReport: { fr: "Rapport", en: "Report", ar: "التقرير", es: "Informe" },
+  docPhoto: { fr: "Photo", en: "Photo", ar: "صورة", es: "Foto" },
+  docInvoice: { fr: "Facture", en: "Invoice", ar: "الفاتورة", es: "Factura" },
+  docOpenError: { fr: "Impossible d'ouvrir le document.", en: "The document could not be opened.", ar: "تعذر فتح الوثيقة.", es: "No se pudo abrir el documento." },
   validateAction: { fr: "Valider l'intervention", en: "Validate the work", ar: "المصادقة على التدخل", es: "Validar la intervención" },
   prestataireIdLabel: { fr: "ID Prestataire *", en: "Provider ID *", ar: "معرف المزود *", es: "ID del proveedor *" },
   reportPdf: { fr: "Rapport d'intervention (PDF)", en: "Intervention report (PDF)", ar: "تقرير التدخل (PDF)", es: "Informe de intervención (PDF)" },
@@ -276,6 +283,20 @@ type Travail = {
   createdAt: string;
   prestataire?: { id: string; name: string; phone: string; type: string } | null;
   lot?: { id: string; number: string; floor: number; type: string } | null;
+  reportUrl?: string | null;
+  photoUrls?: string | null;
+  invoiceUrl?: string | null;
+  invoiceAmount?: number | string | null;
+};
+
+/** photoUrls is stored as a JSON array of object paths. */
+const photoList = (raw: string | null | undefined): string[] => {
+  try {
+    const v = JSON.parse(raw ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
 };
 
 type Building = { id: string; name: string };
@@ -403,6 +424,16 @@ function TravauxScreenInner() {
       showToast({ type: "error", title: S("errorTitle"), message: S("assignmentError") });
     } finally {
       setActionBusy(false);
+    }
+  };
+
+  // The report, photos and invoice were sent but could not be opened: the syndic validated the
+  // work (and created the expense) without seeing them.
+  const openDoc = async (path: string) => {
+    try {
+      await Linking.openURL(await ticketedUrl(`/storage${path}`));
+    } catch {
+      showToast({ type: "error", title: S("errorTitle"), message: S("docOpenError") });
     }
   };
 
@@ -619,6 +650,21 @@ function TravauxScreenInner() {
                       {tr.estimatedAmount ? <Text style={[TYPE.caption, { color: colors.textSecondary }]}>≈ {money(tr.estimatedAmount)}</Text> : null}
                     </View>
 
+                    {(() => {
+                      const docs: { key: string; icon: keyof typeof Feather.glyphMap; label: string; path: string }[] = [];
+                      if (tr.reportUrl) docs.push({ key: "r", icon: "file-text", label: S("docReport"), path: tr.reportUrl });
+                      photoList(tr.photoUrls).forEach((p, i) => docs.push({ key: `p${i}`, icon: "image", label: S("docPhoto"), path: p }));
+                      if (tr.invoiceUrl) docs.push({ key: "i", icon: "file", label: tr.invoiceAmount ? `${S("docInvoice")} · ${money(tr.invoiceAmount)}` : S("docInvoice"), path: tr.invoiceUrl });
+                      if (!docs.length) return null;
+                      return (
+                        <View style={styles.docsRow} accessibilityLabel={S("docsTitle")}>
+                          {docs.map((d) => (
+                            <Chip key={d.key} label={d.label} icon={d.icon} onPress={() => void openDoc(d.path)} />
+                          ))}
+                        </View>
+                      );
+                    })()}
+
                     {open && canRunWorkflow ? (
                       tr.status === "reported" ? (
                         <Button label={S("assignAction")} icon="user-plus" variant="secondary" size="sm" onPress={() => openAction(tr)} />
@@ -769,6 +815,7 @@ function TravauxScreenInner() {
 }
 
 const styles = StyleSheet.create({
+  docsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   root: { flex: 1 },
   filters: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
   stats: { flexDirection: "row", gap: 8 },

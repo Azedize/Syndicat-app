@@ -25,7 +25,7 @@ import { finalizeAllocation } from "../../lib/allocation-store.js";
 import { notifyUser } from "../../lib/notify.js";
 import { FinanceError, fromCents, sendFinanceError, toCents } from "../../lib/treasury.js";
 import { serverAuditLog } from "../../lib/audit.js";
-import { reconcileBudgetAmounts, resolveOwnerUserId, PRE_APPROVAL_BUDGET_STATUSES, APPROVED_BUDGET_STATUSES } from "./budget.service.js";
+import { reconcileBudgetAmounts, resolveOwnerUserId, PRE_APPROVAL_BUDGET_STATUSES, APPROVED_BUDGET_STATUSES, BUDGET_STATUS_STEPS } from "./budget.service.js";
 import { generateAppelsSchema, updateBudgetSchema, createBudgetSchema } from "./budget.validation.js";
 import { isSyndicateScoped } from "./budget.access.js";
 
@@ -482,6 +482,25 @@ router.put(
       );
 
       const isApproved = APPROVED_BUDGET_STATUSES.includes(existing.status ?? "");
+      // An AG-voted budget never goes back to draft: the syndic could then
+      // change its amounts alone and approve it again with the old meeting.
+      const from = existing.status ?? "draft";
+      if (updates.status !== undefined && updates.status !== from && !(BUDGET_STATUS_STEPS[from] ?? []).includes(String(updates.status))) {
+        return void res.status(409).json({
+          error: from === "closed"
+            ? "Budget clôturé : son statut ne peut plus changer."
+            : from === "approved"
+              ? "Budget approuvé en AG : il ne peut plus revenir en brouillon ; seule sa clôture est possible."
+              : "Un budget doit être approuvé en AG avant d'être clôturé.",
+          code: "BUDGET_STATUS_TRANSITION",
+        });
+      }
+      if (isApproved && updates.meetingId !== undefined && updates.meetingId !== existing.meetingId) {
+        return void res.status(409).json({
+          error: "Budget approuvé en AG : l'assemblée qui l'a voté ne peut plus être changée.",
+          code: "BUDGET_LOCKED",
+        });
+      }
       const changesAmounts = ["totalAmount", "chargesAmount", "fondsReserve"].some(
         (k) => k in updates,
       );
@@ -533,7 +552,7 @@ router.put(
 
       if (updates.meetingId !== undefined && updates.meetingId !== null) {
         const [meeting] = await db
-          .select({ syndicateId: meetingsTable.syndicateId })
+          .select({ syndicateId: meetingsTable.syndicateId, type: meetingsTable.type, status: meetingsTable.status, date: meetingsTable.date })
           .from(meetingsTable)
           .where(eq(meetingsTable.id, String(updates.meetingId)))
           .limit(1);
@@ -542,6 +561,19 @@ router.put(
             error:
               "La réunion sélectionnée n'appartient pas au syndicat du budget",
           });
+        }
+        // Only a general assembly that has taken place can have voted the
+        // budget: not a council meeting, a cancelled or a future assembly.
+        // A past assembly whose status was never updated still counts.
+        if (updates.status === "approved") {
+          const isAssembly = (meeting.type ?? "general") === "general" || (meeting.type ?? "").startsWith("ag");
+          const held = ["in_progress", "completed"].includes(meeting.status ?? "") || (meeting.status !== "cancelled" && meeting.date <= new Date().toISOString().slice(0, 10));
+          if (!isAssembly || !held) {
+            return void res.status(400).json({
+              error: "Le budget doit être approuvé par une assemblée générale qui a eu lieu, pas par une réunion du conseil, une assemblée annulée ou à venir.",
+              code: "BUDGET_APPROVAL_MEETING_INVALID",
+            });
+          }
         }
       }
 

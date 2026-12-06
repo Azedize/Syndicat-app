@@ -20,6 +20,7 @@ import {
 } from "drizzle-orm";
 import { requireAuth, requireFinanceAccess } from "../../middleware/auth.js";
 import { localToday } from "../../lib/charge-time.js";
+import { keyedAlertFields } from "../../lib/notify.js";
 
 const router = Router();
 
@@ -200,11 +201,18 @@ router.post(
   async (req, res) => {
     try {
       const { thresholdMonths = 3 } = req.body as { thresholdMonths?: number };
+      // Any value was used: « abc » made the comparison meaningless, a huge one raised an alert for every budget.
+      if (!Number.isInteger(thresholdMonths) || thresholdMonths < 1 || thresholdMonths > 24) {
+        return void res.status(400).json({ error: "Le seuil doit être un nombre entier de mois entre 1 et 24", code: "INVALID_THRESHOLD" });
+      }
 
       const base = db
         .select({
           fondsReserve: budgetsTable.fondsReserve,
           chargesAmount: budgetsTable.chargesAmount,
+          year: budgetsTable.year,
+          status: budgetsTable.status,
+          buildingId: budgetsTable.buildingId,
           syndicateId: buildingsTable.syndicateId,
           syndicateName: syndicatesTable.name,
         })
@@ -225,8 +233,18 @@ router.post(
               eq(buildingsTable.syndicateId, req.user!.syndicateId!),
             );
 
+      // One alert per building, from its budget in force: every budget was checked (past years,
+      // drafts, closed or future ones), so one call raised several alerts for the same residence.
+      const currentYear = new Date().getFullYear();
+      const inForce = new Map<string, (typeof budgetData)[number]>();
+      for (const b of budgetData) {
+        if (b.status !== "approved" || Number(b.year) > currentYear) continue;
+        const prev = inForce.get(b.buildingId);
+        if (!prev || Number(b.year) > Number(prev.year)) inForce.set(b.buildingId, b);
+      }
+
       const alertsCreated: any[] = [];
-      for (const budget of budgetData) {
+      for (const budget of inForce.values()) {
         const reserve = parseFloat(String(budget.fondsReserve ?? 0));
         const monthly = parseFloat(String(budget.chargesAmount ?? 0)) / 12;
         const threshold = monthly * thresholdMonths;
@@ -234,8 +252,12 @@ router.post(
           const [alert] = await db
             .insert(alertsTable)
             .values({
-              title: "⚠️ Fonds de réserve insuffisant",
-              message: `Le fonds de réserve de ${budget.syndicateName ?? "votre syndicat"} (${reserve.toFixed(2)} MAD) est inférieur au seuil de ${thresholdMonths} mois de charges (${threshold.toFixed(2)} MAD). Une réunion extraordinaire est recommandée.`,
+              // Template key: the alert was French text for every reader. Same row, still no push.
+              ...keyedAlertFields({
+                key: "reserve.low",
+                params: { syndicate: budget.syndicateName ?? "", reserve: reserve.toFixed(2), months: thresholdMonths, threshold: threshold.toFixed(2) },
+                type: "warning",
+              }),
               type: "warning",
               date: localToday(),
               target: "admin",

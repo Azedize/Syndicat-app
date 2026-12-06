@@ -27,6 +27,7 @@ import { generateAndUploadDocument, type DocumentTemplate, type DocumentLanguage
 import { createAlert } from "../../lib/notify.js";
 import { computeRetentionUntil } from "../../lib/retention.js";
 import { localToday } from "../../lib/charge-time.js";
+import { memberIdsOf, chargesOfPersonSql } from "../../lib/units.js";
 import {
   buildVerifyUrl,
   generateSequentialDocumentNumber,
@@ -730,7 +731,10 @@ router.post(
         .limit(1);
 
       const member = memberRows[0] ?? null;
-      if (!member?.lotId) {
+      // Every call the person owes (all their lots, co-ownerships included), as the
+      // charges screen: only the first lot was read (« 5 impayées » for 10 on 2 lots).
+      const personIds = await memberIdsOf(user);
+      if (!member?.lotId && personIds.length === 0) {
         res.json({
           data: {
             eligible: false,
@@ -756,7 +760,7 @@ router.post(
         .from(appelsDeFondsTable)
         .where(
           and(
-            eq(appelsDeFondsTable.lotId, member.lotId),
+            personIds.length ? chargesOfPersonSql(personIds) : eq(appelsDeFondsTable.lotId, member!.lotId!),
             sql`${appelsDeFondsTable.status} <> 'cancelled'`,
           ),
         );
@@ -770,7 +774,8 @@ router.post(
         ["overdue", "pending", "partially_paid", "rejected", "pending_validation"].includes(a.status ?? ""),
       );
       const overdueAmount = overdueItems.reduce((s, a) => s + toCents(a.amount) - toCents(a.amountPaid), 0) / 100;
-      const remainingBalance = Math.max(0, totalCharged - totalPaid);
+      // In cents: the float subtraction gave 9457.700000000003 and « 9.457,7 MAD ».
+      const remainingBalance = Math.max(0, appels.reduce((s, a) => s + toCents(a.amount) - toCents(a.amountPaid), 0)) / 100;
       const hasOverdue = overdueItems.length > 0 || remainingBalance > 0;
       const lastPaymentDate =
         appels
@@ -780,7 +785,7 @@ router.post(
 
       const eligible = !hasOverdue;
       const blockedReason = !eligible
-        ? `Ce certificat ne peut pas être délivré car ${overdueItems.length > 0 ? `${overdueItems.length} charge(s) impayée(s) existent` : "le solde n'est pas apuré"}. Montant dû : ${remainingBalance.toLocaleString("fr-MA")} MAD.`
+        ? `Ce certificat ne peut pas être délivré car ${overdueItems.length > 0 ? `${overdueItems.length} charge(s) impayée(s) existent` : "le solde n'est pas apuré"}. Montant dû : ${remainingBalance.toLocaleString("fr-MA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD.`
         : null;
 
       res.json({
@@ -793,7 +798,7 @@ router.post(
           overdueCount: overdueItems.length,
           overdueAmount,
           lastPaymentDate,
-          lotNumber: member.lotNumber,
+          lotNumber: member?.lotNumber ?? null,
         },
       });
     } catch (err) {

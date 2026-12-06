@@ -7,6 +7,18 @@ import type { ErrorEntries } from "./types.js";
  * The route's own code is kept; the code below is used only when it has none.
  */
 export const OPERATIONS_ERRORS: ErrorEntries = {
+  "Le titre et la description sont obligatoires": ["VALIDATION", "The title and description are required.", "العنوان والوصف إلزاميان."],
+  "Le titre est trop long (150 caractères au plus)": ["INVALID_IDEA", "The title is too long (150 characters at most).", "العنوان طويل جدًا (150 حرفًا على الأكثر)."],
+  "La description est trop longue (3000 caractères au plus)": ["INVALID_IDEA", "The description is too long (3000 characters at most).", "الوصف طويل جدًا (3000 حرف على الأكثر)."],
+  "Catégorie d'idée inconnue": ["INVALID_IDEA", "Unknown idea category.", "فئة فكرة غير معروفة."],
+  "Date limite de vote invalide (AAAA-MM-JJ)": ["INVALID_IDEA", "Invalid voting deadline (YYYY-MM-DD).", "آخر أجل للتصويت غير صالح (YYYY-MM-DD)."],
+  "La date limite de vote est déjà passée": ["INVALID_IDEA", "The voting deadline has already passed.", "آخر أجل للتصويت قد انقضى بالفعل."],
+  "Type de sinistre inconnu": ["INVALID_SINISTRE", "Unknown incident type.", "نوع حادث غير معروف."],
+  "Niveau d'urgence inconnu": ["INVALID_SINISTRE", "Unknown urgency level.", "مستوى استعجال غير معروف."],
+  "Décrivez le sinistre (3 caractères au moins)": ["INVALID_SINISTRE", "Describe the incident (at least 3 characters).", "صِف الحادث (3 أحرف على الأقل)."],
+  "La date du sinistre ne peut pas être dans le futur": ["INVALID_SINISTRE", "The incident date cannot be in the future.", "لا يمكن أن يكون تاريخ الحادث في المستقبل."],
+  "Le montant estimé doit être un nombre positif": ["INVALID_SINISTRE", "The estimated amount must be a positive number.", "يجب أن يكون المبلغ التقديري رقمًا موجبًا."],
+  "Photo invalide : envoyez-la d'abord sur le serveur": ["INVALID_SINISTRE", "Invalid photo: upload it to the server first.", "صورة غير صالحة: ارفعها إلى الخادم أولًا."],
   // ── Allocation and calls for funds ──
   "Calcul invalide : corrigez les erreurs avant de confirmer": ["ALLOCATION_INVALID", "Invalid calculation: fix the errors before confirming.", "حساب غير صالح: صحّح الأخطاء قبل التأكيد."],
   "L'échéance précède la date d'émission": ["INVALID_DATES", "The due date is before the issue date.", "تاريخ الاستحقاق يسبق تاريخ الإصدار."],
@@ -15,6 +27,11 @@ export const OPERATIONS_ERRORS: ErrorEntries = {
   "Répartition introuvable": ["ALLOCATION_NOT_FOUND", "Allocation not found.", "التوزيع غير موجود."],
   "Un brouillon se modifie ou se supprime ; il n'a rien à annuler": ["ALLOCATION_IS_DRAFT", "A draft is edited or deleted; there is nothing to cancel.", "المسودة تُعدَّل أو تُحذف؛ لا يوجد ما يُلغى."],
   "Des paiements sont déclarés ou validés sur ces appels : traitez-les (extourne) avant de corriger la répartition": ["ALLOCATION_HAS_PAYMENTS", "Payments are declared or validated on these calls: handle them (reversal) before correcting the allocation.", "توجد أداءات مصرّح بها أو مصادق عليها على هذه الطلبات: عالجها (قيد عكسي) قبل تصحيح التوزيع."],
+  "Appel de fonds réglé": ["REMINDER_NOT_ELIGIBLE", "This call for funds is settled.", "طلب الأداء هذا مسدد."],
+  "Appel de fonds annulé": ["REMINDER_NOT_ELIGIBLE", "This call for funds is cancelled.", "طلب الأداء هذا ملغى."],
+  "Un paiement est en cours de validation": ["REMINDER_NOT_ELIGIBLE", "A payment is awaiting validation.", "هناك أداء في انتظار المصادقة."],
+  "L'échéance n'est pas dépassée": ["REMINDER_NOT_ELIGIBLE", "The due date has not passed yet.", "لم يحن أجل الاستحقاق بعد."],
+  "Copropriété non active": ["REMINDER_NOT_ELIGIBLE", "The condominium is not active.", "الملكية المشتركة غير نشطة."],
   "Un rappel a déjà été envoyé ces dernières 24 heures": ["REMINDER_NOT_ELIGIBLE", "A reminder was already sent in the last 24 hours.", "تم إرسال تذكير خلال الـ24 ساعة الماضية."],
   "Appel annulé : il ne s'ajuste plus": ["FUNDS_CALL_CANCELLED", "Cancelled call: it can no longer be adjusted.", "طلب ملغى: لم يعد قابلًا للتعديل."],
   "Traitez d'abord le paiement en cours de validation": ["PAYMENT_PENDING_FIRST", "First handle the payment awaiting validation.", "عالج أولًا الأداء الذي ينتظر المصادقة."],

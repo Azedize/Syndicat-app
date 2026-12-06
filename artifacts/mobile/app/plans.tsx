@@ -24,6 +24,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { apiRequest } from "@/lib/api";
+import { currencyUnit } from "@/lib/currency";
+import { getLastLanguage } from "@/context/LanguageContext";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -67,7 +69,7 @@ function formatPrice(
   if (!price && !yearlyPrice) return freeLabel;
   const p = yearly && yearlyPrice ? Number(yearlyPrice) : Number(price ?? 0);
   if (p === 0) return freeLabel;
-  return `${p.toLocaleString(locale)} MAD`;
+  return `${p.toLocaleString(locale)} ${currencyUnit(getLastLanguage())}`;
 }
 
 function limitLabel(value: number | null, unit: string): string {
@@ -414,7 +416,8 @@ export default function PlansScreen() {
             </Text>
           </View>
 
-          {/* Billing toggle */}
+          {/* Billing toggle — only when a plan has a yearly price in the database */}
+          {plans.some((p) => Number(p.yearlyPrice ?? 0) > 0) && (
           <View
             style={[
               styles.toggleWrap,
@@ -477,19 +480,9 @@ export default function PlansScreen() {
               >
                 {t("subscriptionYearly")}
               </Text>
-              <View style={styles.savePill}>
-                <Text
-                  style={{
-                    fontSize: 9,
-                    fontFamily: "Inter_700Bold",
-                    color: "#13976C",
-                  }}
-                >
-                  -20%
-                </Text>
-              </View>
             </TouchableOpacity>
           </View>
+          )}
         </View>
 
         {/* Body */}

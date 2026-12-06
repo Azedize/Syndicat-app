@@ -29,9 +29,14 @@ export function useFormat() {
   const money = useCallback(
     (value: number | string | null | undefined, opts: { decimals?: number; currency?: string } = {}) => {
       const n = typeof value === "string" ? Number(value) : (value ?? 0);
-      return `${number(Number.isFinite(n) ? n : 0, opts.decimals ?? 2)} ${opts.currency ?? "MAD"}`;
+      // Arabic screens wrote « MAD » here and « د.م. » everywhere else (Intl currency format).
+      // An explicit « MAD » (the ISO code of a condominium's currency) stayed « MAD » in Arabic
+      // (portfolio, 6 December 2026). Other currencies keep their code.
+      const code = (opts.currency ?? "MAD").toUpperCase();
+      const unit = code === "MAD" && lang === "ar" ? "د.م." : opts.currency ?? "MAD";
+      return `${number(Number.isFinite(n) ? n : 0, opts.decimals ?? 2)} ${unit}`;
     },
-    [number],
+    [number, lang],
   );
 
   const date = useCallback(

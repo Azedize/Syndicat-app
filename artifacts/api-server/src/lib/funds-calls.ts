@@ -66,6 +66,9 @@ export async function reminderBlocker(appelId: string): Promise<string | null> {
   if (a.status === "pending_validation") return "Un paiement est en cours de validation";
   if (!a.due_date || a.due_date >= localToday()) return "L'échéance n'est pas dépassée";
   if (a.condo !== "active") return "Copropriété non active";
+  // A reminder only reaches co-owners who have a MIZAN account: without one,
+  // « reminder sent » would be false.
+  if ((await debtorUsers(appelId)).length === 0) return "Aucun copropriétaire de ce lot n'a de compte MIZAN : relancez-le par courrier ou par téléphone.";
   return null;
 }
 

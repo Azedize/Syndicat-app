@@ -18,6 +18,8 @@ import { useToast } from "@/context/ToastContext";
 import { useColors } from "@/hooks/useColors";
 import { shareContent } from "@/hooks/useShare";
 import { apiRequest } from "@/lib/api";
+import { currencyUnit } from "@/lib/currency";
+import { getLastLanguage } from "@/context/LanguageContext";
 
 type Tab = "info" | "cotisations";
 
@@ -237,7 +239,7 @@ export default function MemberDetailScreen() {
                     divider={i < memberTx.length - 1}
                     trailing={
                       <View style={{ alignItems: "flex-end", gap: 4 }}>
-                        <Text style={[TYPE.amount, { color: colors.foreground }]}>{tx.amount} MAD</Text>
+                        <Text style={[TYPE.amount, { color: colors.foreground }]}>{tx.amount} {currencyUnit(getLastLanguage())}</Text>
                         <StatusBadge label={label} tone={tone} />
                       </View>
                     }

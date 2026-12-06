@@ -161,6 +161,10 @@ router.get("/sinistres", requireAuth, async (req, res) => {
 });
 
 // POST /sinistres — Declare a claim/incident
+// Types and urgencies the app offers, plus older stored values still accepted.
+const SINISTRE_TYPES = ["degat_eau", "degat_eaux", "incendie", "vol", "vandalisme", "ascenseur", "dommage_commun", "autre"];
+const SINISTRE_URGENCIES = ["low", "medium", "normal", "high", "critical"];
+
 router.post("/sinistres", requireAuth, async (req, res) => {
   try {
     const user = req.user!;
@@ -183,6 +187,20 @@ router.post("/sinistres", requireAuth, async (req, res) => {
     }
     if (!isoDateSchema.safeParse(date).success) {
       return void res.status(400).json({ error: "Date invalide (AAAA-MM-JJ)", code: "INVALID_DATE" });
+    }
+    // Any type, urgency, amount or image string was stored (a negative or non-numeric estimate,
+    // a date in the future, a description made of spaces, a device URI as photo).
+    const invalid = (error: string) => void res.status(400).json({ error, code: "INVALID_SINISTRE" });
+    if (!SINISTRE_TYPES.includes(String(type))) return invalid("Type de sinistre inconnu");
+    if (urgency !== undefined && urgency !== null && !SINISTRE_URGENCIES.includes(String(urgency))) return invalid("Niveau d'urgence inconnu");
+    if (typeof description !== "string" || description.trim().length < 3) return invalid("Décrivez le sinistre (3 caractères au moins)");
+    if (String(date) > new Date().toISOString().slice(0, 10)) return invalid("La date du sinistre ne peut pas être dans le futur");
+    if (estimatedAmount !== undefined && estimatedAmount !== null && estimatedAmount !== "") {
+      const n = Number(estimatedAmount);
+      if (!Number.isFinite(n) || n <= 0) return invalid("Le montant estimé doit être un nombre positif");
+    }
+    if (imageUrls !== undefined && (!Array.isArray(imageUrls) || imageUrls.some((u: unknown) => typeof u !== "string" || !(u.startsWith("/objects/") || u.startsWith("https://"))))) {
+      return invalid("Photo invalide : envoyez-la d'abord sur le serveur");
     }
 
     const supervisedSyndicateId =
@@ -236,7 +254,7 @@ router.post("/sinistres", requireAuth, async (req, res) => {
         buildingId,
         lotId,
         type,
-        description,
+        description: description.trim(),
         date,
         estimatedAmount: estimatedAmount ? Number(estimatedAmount) : undefined,
         urgency: urgency ?? "normal",

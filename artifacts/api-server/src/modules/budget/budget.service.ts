@@ -85,3 +85,11 @@ export function periodsPerYear(period: string): number {
 export const PRE_APPROVAL_BUDGET_STATUSES: string[] = ["draft", "submitted"];
 
 export const APPROVED_BUDGET_STATUSES: string[] = ["approved", "closed"];
+
+/** Allowed status changes; approval also requires a held general assembly. */
+export const BUDGET_STATUS_STEPS: Record<string, string[]> = {
+  draft: ["submitted", "approved"],
+  submitted: ["draft", "approved"],
+  approved: ["closed"],
+  closed: [],
+};

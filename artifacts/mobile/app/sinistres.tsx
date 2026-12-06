@@ -143,11 +143,16 @@ function SinistresScreenInner() {
   };
 
   const dateValid = isValidYmd(form.date);
-  const amountValid = !form.estimatedAmount || (Number.isFinite(Number(form.estimatedAmount.replace(",", "."))) && Number(form.estimatedAmount.replace(",", ".")) >= 0);
+  const amountValid = !form.estimatedAmount || (Number.isFinite(Number(form.estimatedAmount.replace(",", "."))) && Number(form.estimatedAmount.replace(",", ".")) > 0);
+  // Same rules as the server: an estimate above 0 and no date in the future.
 
   const handleSubmit = async () => {
     if (!form.description.trim()) {
       showToast({ type: "warning", title: t("requiredFields"), message: t("sinistreDescriptionRequired") });
+      return;
+    }
+    if (dateValid && form.date > new Date().toISOString().slice(0, 10)) {
+      showToast({ type: "warning", title: t("requiredFields"), message: t("sinistreDateFuture") });
       return;
     }
     if (!form.buildingId || !dateValid || !amountValid) {
@@ -175,8 +180,9 @@ function SinistresScreenInner() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast({ type: "success", title: t("sinistreDeclaredTitle"), message: t("sinistreDeclaredMessage") });
       load(true);
-    } catch {
-      showToast({ type: "error", title: t("error"), message: t("sinistreCreateError") });
+    } catch (e: any) {
+      // The server says why (date in the future, amount, type…): it was replaced by « could not save ».
+      showToast({ type: "error", title: t("error"), message: e?.message || t("sinistreCreateError") });
     } finally {
       setSubmitting(false);
     }

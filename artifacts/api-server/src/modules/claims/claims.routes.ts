@@ -590,6 +590,11 @@ router.post("/claims/:id/schedule", requireAuth, async (req, res) => {
     if (!parsed.success) return void res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Date invalide", code: "INVALID_SCHEDULE" });
     const d = parsed.data;
     const when = new Date(d.scheduledFor);
+    // An intervention is planned ahead: a past date would tell the resident
+    // that a visit is « planned » months ago. What was done is logged as work.
+    if (when.getTime() < Date.now() - 15 * 60_000) {
+      return void res.status(400).json({ error: "La date d'intervention est déjà passée : choisissez une date à venir.", code: "SCHEDULE_IN_PAST" });
+    }
     const key = requestKey(req);
     const out = await db.transaction(async (tx) => {
       const c = await loadVisible(String(req.params.id), user, sid, tx, true);

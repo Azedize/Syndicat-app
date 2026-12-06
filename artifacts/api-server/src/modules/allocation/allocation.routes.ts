@@ -576,7 +576,7 @@ router.get("/appels-de-fonds/:id/account", requireAuth, async (req, res) => {
         })),
         pendingAmount: payments.filter((p) => p.status === "pending").reduce((t, p) => t + Number(p.amount), 0).toFixed(2),
         adjustments: adjustments.map((j) => ({ previousAmount: j.previousAmount, newAmount: j.newAmount, reason: j.reason, at: j.createdAt })),
-        reminders: reminders.map((r) => ({ kind: r.kind, remaining: r.remaining, at: r.createdAt })),
+        reminders: reminders.map((r) => ({ kind: r.kind, remaining: r.remaining, recipients: r.recipients, at: r.createdAt })),
         paymentOptions: open && remaining > 0
           ? {
               methods: ["virement", "cheque", "especes"],

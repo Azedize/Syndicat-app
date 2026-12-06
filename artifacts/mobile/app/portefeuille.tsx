@@ -54,21 +54,21 @@ const S = {
   language: { fr: "Langue par défaut", en: "Default language", ar: "اللغة الافتراضية", es: "Idioma" },
   fiscalMonth: { fr: "Début de l'exercice (mois 1–12)", en: "Fiscal year start (month 1–12)", ar: "بداية السنة المالية (1–12)", es: "Inicio del ejercicio (1–12)" },
   create: { fr: "Créer (brouillon)", en: "Create (draft)", ar: "إنشاء (مسودة)", es: "Crear (borrador)" },
-  created: { fr: "Copropriété créée en brouillon. Ajoutez un immeuble puis activez-la.", en: "Created as draft. Add a building, then activate it.", ar: "أنشئت كمسودة. أضف مبنى ثم فعّلها.", es: "Creada como borrador." },
+  created: { fr: "Copropriété créée en brouillon. Ajoutez un immeuble puis activez-la.", en: "Created as draft. Add a building, then activate it.", ar: "أنشئت كمسودة. أضف مبنى ثم فعّلها.", es: "Creada como borrador. Añada un edificio y luego actívela." },
   required: { fr: "Champ obligatoire", en: "Required", ar: "حقل إلزامي", es: "Obligatorio" },
   work: { fr: "Travailler dans cette copropriété", en: "Work in this condominium", ar: "العمل في هذه الإقامة", es: "Trabajar aquí" },
   team: { fr: "Équipe & affectations", en: "Team & assignments", ar: "الفريق والتكليفات", es: "Equipo" },
   status: { fr: "Changer le statut", en: "Change status", ar: "تغيير الحالة", es: "Cambiar estado" },
-  reason: { fr: "Motif (obligatoire sauf réactivation)", en: "Reason (required except to activate)", ar: "السبب (إلزامي)", es: "Motivo" },
+  reason: { fr: "Motif (obligatoire sauf réactivation)", en: "Reason (required except to activate)", ar: "السبب (إلزامي إلا عند إعادة التفعيل)", es: "Motivo (obligatorio salvo para reactivar)" },
   confirm: { fr: "Confirmer", en: "Confirm", ar: "تأكيد", es: "Confirmar" },
   noTransition: { fr: "Une copropriété archivée ne change plus de statut.", en: "An archived condominium cannot change status.", ar: "لا يمكن تغيير حالة إقامة مؤرشفة.", es: "Archivada: sin cambios." },
   archiveWarn: { fr: "L'archivage est définitif : l'historique est conservé, la copropriété passe en lecture seule.", en: "Archiving is final: history is kept, the condominium becomes read-only.", ar: "الأرشفة نهائية: يُحفظ السجل وتصبح للقراءة فقط.", es: "Archivar es definitivo." },
   assign: { fr: "Affecter", en: "Assign", ar: "تكليف", es: "Asignar" },
   assignEmail: { fr: "Email du compte à affecter", en: "Email of the account", ar: "بريد الحساب", es: "Email de la cuenta" },
   revoke: { fr: "Retirer l'accès", en: "Revoke access", ar: "سحب الوصول", es: "Revocar" },
-  revokeConfirm: { fr: "L'accès est retiré immédiatement, y compris sur les sessions ouvertes.", en: "Access is removed immediately, including open sessions.", ar: "يُسحب الوصول فورا.", es: "Se revoca de inmediato." },
+  revokeConfirm: { fr: "L'accès est retiré immédiatement, y compris sur les sessions ouvertes.", en: "Access is removed immediately, including open sessions.", ar: "يُسحب الوصول فورا، بما في ذلك الجلسات المفتوحة.", es: "El acceso se revoca de inmediato, incluidas las sesiones abiertas." },
   assignments: { fr: "Affectations", en: "Assignments", ar: "التكليفات", es: "Asignaciones" },
-  homeTeam: { fr: "Équipe rattachée (gérée dans « Équipe »)", en: "Home team (managed in “Team”)", ar: "الفريق الأساسي", es: "Equipo propio" },
+  homeTeam: { fr: "Équipe rattachée (gérée dans « Équipe »)", en: "Home team (managed in “Team”)", ar: "الفريق الأساسي (يُدار في « الفريق »)", es: "Equipo propio (gestionado en «Equipo»)" },
   noAssignment: { fr: "Aucune affectation.", en: "No assignment.", ar: "لا توجد تكليفات.", es: "Sin asignaciones." },
   drillOutstanding: { fr: "Impayés", en: "Unpaid", ar: "غير المدفوع", es: "Impagos" },
   drillIncidents: { fr: "Incidents", en: "Incidents", ar: "الحوادث", es: "Incidencias" },
@@ -546,7 +546,7 @@ export default function PortefeuilleScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.name, { color: colors.foreground }]}>{c.name}</Text>
                     <Text style={[styles.meta, { color: colors.mutedForeground }]}>
-                      {c.city ?? ""} · {c.buildings} {tr("buildings").toLowerCase()} · {c.units} {tr("units").toLowerCase()} · {c.coOwners} {tr("coOwners").toLowerCase()}
+                      {/* « 1 immeubles », « 1 المباني »: label then count reads right in every language. */}{c.city ?? ""} · {tr("buildings")} : {c.buildings} · {tr("units")} : {c.units} · {tr("coOwners")} : {c.coOwners}
                     </Text>
                   </View>
                   <Text style={[styles.badge, { color: STATUS_COLOR[c.status] ?? colors.mutedForeground }]}>{tr(c.status)}</Text>

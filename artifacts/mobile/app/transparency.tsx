@@ -51,7 +51,7 @@ const STRINGS: Record<string, Record<LangCode, string>> = {
   categorySupplies: { fr: "Fournitures", en: "Supplies", ar: "لوازم", es: "Suministros" },
   categoryInsurance: { fr: "Assurance", en: "Insurance", ar: "تأمين", es: "Seguro" },
   categoryOther: { fr: "Autre", en: "Other", ar: "أخرى", es: "Otro" },
-  contestedBy: { fr: "Contesté par", en: "Contested by", ar: "بواسطة الطاعن", es: "Impugnado por" },
+  contestedBy: { fr: "Contesté par", en: "Contested by", ar: "اعترض عليه", es: "Impugnado por" },
   member: { fr: "un membre", en: "a member", ar: "عضو", es: "un miembro" },
   for: { fr: "Justifiée", en: "Justified", ar: "مبرَّرة", es: "Justificado" },
   against: { fr: "Non justifiée", en: "Not justified", ar: "غير مبرَّرة", es: "No justificado" },
@@ -78,6 +78,7 @@ const STRINGS: Record<string, Record<LangCode, string>> = {
   publishedMessage: { fr: "La justification a été enregistrée.", en: "The justification has been recorded.", ar: "تم تسجيل المبرر.", es: "La justificación ha sido registrada." },
   challengedTitle: { fr: "Contestation envoyée", en: "Challenge sent", ar: "تم إرسال الطعن", es: "Impugnación enviada" },
   challengedMessage: { fr: "Votre contestation a été transmise.", en: "Your challenge has been submitted.", ar: "تم إرسال طعنك.", es: "Su impugnación ha sido enviada." },
+  yourOpinion: { fr: "Votre avis", en: "Your opinion", ar: "رأيك", es: "Su opinión" },
   voteTitle: { fr: "Avis enregistré", en: "Opinion recorded", ar: "تم تسجيل الرأي", es: "Opinión registrada" },
   voteMessageFor: { fr: "Vous estimez cette dépense justifiée.", en: "You consider this expense justified.", ar: "ترى أن هذه النفقة مبرَّرة.", es: "Considera que este gasto está justificado." },
   voteMessageAgainst: { fr: "Vous estimez cette dépense non justifiée.", en: "You consider this expense not justified.", ar: "ترى أن هذه النفقة غير مبرَّرة.", es: "Considera que este gasto no está justificado." },
@@ -113,6 +114,7 @@ type Justification = {
   challengeReason?: string | null;
   votesFor?: number;
   votesAgainst?: number;
+  myVote?: "for" | "against" | null;
   voteCount?: number;
   createdAt: string;
 };
@@ -129,6 +131,8 @@ export default function TransparencyScreen() {
   // Transparency: president has full access (chairs governance decisions).
   // super_admin is the platform owner — they don't manage individual syndicate transparency.
   const isAdmin = user?.role === "syndicate_admin" || user?.role === "president";
+  // The API lets only co-owners vote or challenge (403 for the team): the buttons were shown to all.
+  const isOwner = user?.role === "member";
 
   const [items, setItems] = useState<Justification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -202,12 +206,13 @@ export default function TransparencyScreen() {
         message: vote === "for" ? STRINGS.voteMessageFor[lang] : STRINGS.voteMessageAgainst[lang],
       });
       load(true);
-    } catch {
-      showToast({ type: "error", title: STRINGS.loadingError[lang], message: STRINGS.genericError[lang] });
+    } catch (e: any) {
+      // The server's reason (already given, owners only…) was replaced by « could not load ».
+      showToast({ type: "error", title: STRINGS.voteTitle[lang], message: e?.message || STRINGS.genericError[lang] });
     } finally { setVotingId(null); }
   };
 
-  const formatMoney = (v: string | number) => `${parseFloat(String(v ?? 0)).toLocaleString(lang === "fr" ? "fr-MA" : lang === "ar" ? "ar-MA" : lang === "es" ? "es-ES" : "en-GB", { minimumFractionDigits: 2 })} MAD`;
+  const formatMoney = (v: string | number) => `${parseFloat(String(v ?? 0)).toLocaleString(lang === "fr" ? "fr-MA" : lang === "ar" ? "ar-MA" : lang === "es" ? "es-ES" : "en-GB", { minimumFractionDigits: 2 })} ${lang === "ar" ? "د.م." : "MAD"}`;
   const totalPublished = items.reduce((s, i) => s + parseFloat(String(i.amount ?? 0)), 0);
   const challenged = items.filter((i) => i.status === "challenged").length;
 
@@ -313,18 +318,18 @@ export default function TransparencyScreen() {
                         <View style={styles.voteInfo}>
                            <Text style={[styles.voteLabel, { color: "#13976C" }]}>{STRINGS.for[lang]}: {item.votesFor ?? 0}</Text>
                            <Text style={[styles.voteLabel, { color: "#C8323C" }]}>{STRINGS.against[lang]}: {item.votesAgainst ?? 0}</Text>
-                           <Text style={{ fontSize: 11, color: colors.mutedForeground }}>{STRINGS.opinionNote[lang]}</Text>
+                           <Text style={{ fontSize: 11, color: colors.mutedForeground, width: "100%" }}>{STRINGS.opinionNote[lang]}</Text>
                         </View>
-                        <TouchableOpacity style={[styles.smallBtn, { backgroundColor: "#13976C18", borderColor: "#13976C" }]}
-                          onPress={() => handleVote(item.id, "for")} disabled={votingId === item.id}>
-                           <Text style={[styles.smallBtnText, { color: "#13976C" }]}>{STRINGS.for[lang]} ✓</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={[styles.smallBtn, { backgroundColor: "#C8323C18", borderColor: "#C8323C" }]}
-                          onPress={() => handleVote(item.id, "against")} disabled={votingId === item.id}>
-                           <Text style={[styles.smallBtnText, { color: "#C8323C" }]}>{STRINGS.against[lang]} ✗</Text>
-                        </TouchableOpacity>
+                        {isOwner && <TouchableOpacity style={[styles.smallBtn, { backgroundColor: "#13976C18", borderColor: "#13976C" }]}
+                          onPress={() => handleVote(item.id, "for")} disabled={votingId === item.id || item.myVote === "for"}>
+                           <Text style={[styles.smallBtnText, { color: "#13976C" }]}>{item.myVote === "for" ? `${STRINGS.yourOpinion[lang]} : ` : ""}{STRINGS.for[lang]} ✓</Text>
+                        </TouchableOpacity>}
+                        {isOwner && <TouchableOpacity style={[styles.smallBtn, { backgroundColor: "#C8323C18", borderColor: "#C8323C" }]}
+                          onPress={() => handleVote(item.id, "against")} disabled={votingId === item.id || item.myVote === "against"}>
+                           <Text style={[styles.smallBtnText, { color: "#C8323C" }]}>{item.myVote === "against" ? `${STRINGS.yourOpinion[lang]} : ` : ""}{STRINGS.against[lang]} ✗</Text>
+                        </TouchableOpacity>}
                       </>
-                    ) : item.status === "pending" || item.status === "approved" ? (
+                    ) : isOwner && (item.status === "pending" || item.status === "approved") ? (
                       <TouchableOpacity style={[styles.smallBtn, { backgroundColor: "#C8323C18", borderColor: "#C8323C" }]}
                         onPress={() => { setShowChallenge(item); setChallengeReason(""); }}>
                         <Feather name="alert-triangle" size={12} color="#C8323C" />
@@ -449,7 +454,8 @@ const styles = StyleSheet.create({
   challengeWho: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   challengeReason: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
   cardFooter: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, flexWrap: "wrap" },
-  voteInfo: { flexDirection: "row", gap: 10, flex: 1 },
+  // Full row with wrapping: the long note used to run under the two vote buttons.
+  voteInfo: { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 4, width: "100%" },
   voteLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   smallBtn: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, borderWidth: 1 },
   smallBtnText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },

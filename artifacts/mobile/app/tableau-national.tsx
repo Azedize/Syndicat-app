@@ -39,14 +39,17 @@ interface SyndicateStat {
   region: string;
   members: number;
   activeMembers: number;
-  cotisationRate: number;
+  cotisationRate: number | null;
   balance: number;
   pendingElections: number;
   openTickets: number;
   lastActivity: string;
   status: "healthy" | "warning" | "critical";
-  adminName: string;
+  adminName: string | null;
   adminId?: string | null;
+  city?: string | null;
+  registrationNumber?: string | null;
+  buildingsCount?: number;
 }
 
 interface PlatformAlert {
@@ -555,6 +558,9 @@ function mapEnrichedToStat(e: EnrichedSyndicate): SyndicateStat {
     status: e.status,
     adminName: e.adminName,
     adminId: e.adminId ?? null,
+    city: e.city ?? null,
+    registrationNumber: e.registrationNumber ?? null,
+    buildingsCount: e.buildingsCount ?? 0,
   };
 }
 
@@ -735,17 +741,17 @@ function TableauNationalScreenInner() {
         ? "warning"
         : "info") as "info" | "warning" | "critical",
     date: a.date ?? localDate(),
-    syndicat: undefined,
+    // Alerts of every condominium are listed here: name the one each comes from.
+    syndicat: a.syndicateId ? syndicats.find((s) => s.id === a.syndicateId)?.name : undefined,
   }));
 
   const totalMembers = syndicats.reduce((s, x) => s + x.members, 0);
   const totalBalance = syndicats.reduce((s, x) => s + x.balance, 0);
+  // Average over the condominiums that have called funds (no rate is not 0 %).
+  const rated = syndicats.filter((x) => x.cotisationRate != null);
   const avgCotisation =
-    syndicats.length > 0
-      ? Math.round(
-          syndicats.reduce((s, x) => s + x.cotisationRate, 0) /
-            syndicats.length,
-        )
+    rated.length > 0
+      ? Math.round(rated.reduce((s, x) => s + (x.cotisationRate ?? 0), 0) / rated.length)
       : 0;
   const criticalCount = syndicats.filter((x) => x.status === "critical").length;
   const criticalAlerts = platformAlerts.filter(
@@ -1050,6 +1056,9 @@ function TableauNationalScreenInner() {
                     id: synd.id,
                     name: synd.name,
                     region: synd.region,
+                    city: synd.city,
+                    registrationNumber: synd.registrationNumber,
+                    buildingsCount: synd.buildingsCount,
                     membersCount: synd.members,
                     status: synd.status,
                     adminName: synd.adminName,
@@ -1187,7 +1196,9 @@ function TableauNationalScreenInner() {
                       { color: colors.mutedForeground },
                     ]}
                   >
-                    {alert.date.slice(5)}
+                    {/^\d{4}-\d{2}-\d{2}/.test(alert.date)
+                      ? new Date(`${alert.date.slice(0, 10)}T12:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" })
+                      : alert.date}
                   </Text>
                 </View>
                 <Text
@@ -1337,12 +1348,13 @@ function TableauNationalScreenInner() {
                 <ActivityIndicator color={colors.primary} />
               ) : (
                 [...syndicats]
-                  .sort((a, b) => b.cotisationRate - a.cotisationRate)
+                  .filter((x) => x.cotisationRate != null)
+                  .sort((a, b) => (b.cotisationRate ?? 0) - (a.cotisationRate ?? 0))
                   .map((synd) => {
                     const c =
-                      synd.cotisationRate >= 85
+                      (synd.cotisationRate ?? 0) >= 85
                         ? "#13976C"
-                        : synd.cotisationRate >= 70
+                        : (synd.cotisationRate ?? 0) >= 70
                           ? "#C98511"
                           : "#C8323C";
                     return (
@@ -2022,10 +2034,10 @@ function TableauNationalScreenInner() {
                           color: "#13976C",
                         },
                         {
-                          label: "Taux cotisations",
-                          value: `${selectedSyndicat.cotisationRate}%`,
+                          label: copy("collectionRate"),
+                          value: selectedSyndicat.cotisationRate == null ? "—" : `${selectedSyndicat.cotisationRate}%`,
                           color:
-                            selectedSyndicat.cotisationRate >= 80
+                            (selectedSyndicat.cotisationRate ?? 0) >= 80
                               ? "#13976C"
                               : "#C98511",
                         },

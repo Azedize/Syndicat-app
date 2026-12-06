@@ -80,7 +80,8 @@ export const auth = {
     }),
 
   updateProfile: (
-    data: Partial<Pick<ApiUser, "name" | "phone" | "profession" | "avatar">>,
+    // avatar: null removes the photo.
+    data: Partial<Pick<ApiUser, "name" | "phone" | "profession">> & { avatar?: string | null },
   ) =>
     request<{ data: ApiUser; message: string }>("/profile", {
       method: "PUT",

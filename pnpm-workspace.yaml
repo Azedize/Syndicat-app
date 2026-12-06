@@ -5,6 +5,9 @@ packages:
   - scripts
   - lib/shell-quote
 
+allowBuilds:
+  esbuild: true
+
 autoInstallPeers: false
 
 catalog:
@@ -54,6 +57,10 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  # qs < 6.16.1: denial of service and array-limit bypass (pnpm audit, 6 December 2026); Express reads forms with it.
+  qs: ^6.17.1
+  # fast-xml-parser <= 5.12.0: quadratic-time validation (pnpm audit, 6 December 2026); same major as @google-cloud/storage asks for.
+  fast-xml-parser: ^5.12.1
   '@esbuild-kit/esm-loader': npm:tsx@^4.21.0
   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-arm64': '-'
   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-x64': '-'

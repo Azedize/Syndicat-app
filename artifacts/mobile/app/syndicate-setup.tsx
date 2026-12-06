@@ -1,4 +1,6 @@
 import { Feather } from "@/components/ui/Feather";
+import { useFileTicket } from "@/hooks/useFileTicket";
+import { resolveMediaUrl } from "@/lib/media";
 import { ensureCameraPermission } from "@/lib/permissions";
 import { uploadFileUri } from "@/lib/upload";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -34,6 +36,8 @@ import { localDate } from "@/lib/localDate";
 
 import { isValidYmd } from "@/lib/dateInput";
 import { formatDay } from "@/lib/formatDay";
+import { currencyUnit } from "@/lib/currency";
+import { getLastLanguage } from "@/context/LanguageContext";
 const TOTAL_STEPS = 4;
 const STEP_ICONS: Array<keyof typeof Feather.glyphMap> = ["home", "phone", "file-text", "settings"];
 const STEP_LABEL_KEYS = ["setupStepIdentity", "setupStepContact", "setupStepLegal", "setupStepConfig"] as const;
@@ -490,6 +494,7 @@ function SuccessScreen({
   insets: { bottom: number; top: number };
   onContinueOnboarding?: () => void;
 }) {
+  const fileTicket = useFileTicket();
   const { t, lang, isRTL } = useLanguage();
   const createdDate = created.createdAt
     ? new Date(created.createdAt).toLocaleDateString(lang === "ar" ? "ar-MA" : `${lang}-MA`, {
@@ -521,7 +526,8 @@ function SuccessScreen({
         <View style={styles.successDetailHeader}>
           <View style={[styles.successLogo, { backgroundColor: created.logoColor ?? "#5A4AD6" }]}>
             {created.logoUrl ? (
-              <Image source={{ uri: created.logoUrl }} style={styles.successLogoImg} />
+              // The stored path is private: without a download ticket the logo stayed blank.
+              <Image source={{ uri: resolveMediaUrl(created.logoUrl, fileTicket) ?? undefined }} style={styles.successLogoImg} />
             ) : (
               <Text style={styles.successLogoText}>
                 {created.abbreviation ?? created.name.slice(0, 3).toUpperCase()}
@@ -1453,7 +1459,7 @@ function SyndicateSetupScreenInner() {
               <Text style={[styles.summaryLine, { color: colors.foreground }]}>
                  {t("setupCotisationAmount")}{" "}
                 <Text style={{ color: colors.tint, fontFamily: "Inter_700Bold" }}>
-                  {form.cotisationAmount} MAD
+                  {form.cotisationAmount} {currencyUnit(getLastLanguage())}
                 </Text>{" "}
                  {t(COTISATION_CYCLES.find((c) => c.key === form.cotisationCycle)?.labelKey ?? "setupMonthly").toLowerCase()} {t("setupPerMember")}
               </Text>

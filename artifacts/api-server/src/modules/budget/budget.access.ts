@@ -8,11 +8,22 @@ export function isSyndicateScoped(role: string): boolean {
   return isSyndicateTeamRole(role as any);
 }
 
+/**
+ * Council roles are co-owners too: they read and pay their OWN calls like a
+ * member (scoped to the calls they owe). 24 presidents, 18 secretaries and 34
+ * council members with unpaid calls could neither see nor pay them.
+ */
+export const PERSONAL_CHARGE_ROLES = ["member", "president", "secretary", "committee_member"] as const;
+export const isPersonalChargeRole = (role: string) => (PERSONAL_CHARGE_ROLES as readonly string[]).includes(role);
+
 export const CHARGE_READ_ROLES = [
   "super_admin",
   "syndicate_admin",
   "treasurer",
   "member",
+  "president",
+  "secretary",
+  "committee_member",
 ] as const;
 
 export async function resolveSupervisedChargeSyndicate(req: any): Promise<string> {

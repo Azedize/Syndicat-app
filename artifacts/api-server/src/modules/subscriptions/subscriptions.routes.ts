@@ -2,6 +2,7 @@
 
 import { sendRouteError } from "../../lib/route-error.js";
 import { Router } from "express";
+import { z } from "zod";
 import { db } from "@workspace/db";
 import {
   subscriptionPlansTable,
@@ -10,7 +11,7 @@ import {
   billingInvoicesTable,
   subscriptionPaymentsTable,
 } from "@workspace/db/schema";
-import { eq, desc, and, inArray } from "drizzle-orm";
+import { eq, desc, and, inArray, sql } from "drizzle-orm";
 import {
   requireAuth,
   requireAdmin,
@@ -1181,12 +1182,24 @@ router.put(
     try {
       const user = req.user!;
       const id = String(req.params.id);
-      const { status, autoRenew, notes, planId } = req.body as {
-        status?: string;
-        autoRenew?: boolean;
-        notes?: string;
-        planId?: string;
-      };
+      // Strict body: "oui" was stored as false, an object as the text "[object Object]".
+      const parsedBody = z
+        .object({
+          status: z.string().optional(),
+          autoRenew: z.boolean().optional(),
+          notes: z.string().trim().max(1000).nullable().optional(),
+          planId: z.string().trim().min(1).optional(),
+        })
+        .strict()
+        .safeParse(req.body ?? {});
+      if (!parsedBody.success) {
+        res.status(400).json({
+          error: "Modification invalide : renouvellement oui/non, note en texte (1 000 caractères au plus), plan et statut connus.",
+          code: "INVALID_SUBSCRIPTION_UPDATE",
+        });
+        return;
+      }
+      const { status, autoRenew, notes, planId } = parsedBody.data;
       const targetSyndicateId =
         user.role === "super_admin"
           ? requestedSyndicateId(req)
@@ -1253,13 +1266,35 @@ router.put(
         }
       }
 
+      // "Réactiver" a subscription whose period is over answered "Mis à jour"
+      // while the condominium stayed read-only: refuse instead of a false success.
+      if (status === "active" || status === "trial" || status === "grace") {
+        const [current] = await db
+          .select()
+          .from(syndicateSubscriptionsTable)
+          .where(
+            and(
+              eq(syndicateSubscriptionsTable.id, id),
+              eq(syndicateSubscriptionsTable.syndicateId, targetSyndicateId),
+            ),
+          )
+          .limit(1);
+        if (current && !isWritableSubscription({ ...current, status })) {
+          res.status(409).json({
+            error: "La période de cet abonnement est terminée : le réactiver ne rouvre pas l'accès. Enregistrez le paiement de sa facture pour ouvrir une nouvelle période.",
+            code: "SUBSCRIPTION_PERIOD_OVER",
+          });
+          return;
+        }
+      }
+
       const update: Record<string, any> = {};
       if (status !== undefined) {
         update.status = status;
         if (status === "cancelled") update.canceledAt = new Date();
       }
       if (autoRenew !== undefined) update.autoRenew = autoRenew;
-      if (notes !== undefined) update.notes = notes;
+      if (notes !== undefined) update.notes = notes || null;
       if (planId !== undefined) update.planId = planId;
       if (Object.keys(update).length === 0) {
         res.status(400).json({ error: "Aucune modification fournie" });
@@ -1281,6 +1316,24 @@ router.put(
         res.status(404).json({ error: "Abonnement introuvable" });
         return;
       }
+      // Suspending, cancelling or changing a plan cuts or bills a condominium: it was not logged.
+      const [synd] = await db
+        .select({ name: syndicatesTable.name })
+        .from(syndicatesTable)
+        .where(eq(syndicatesTable.id, targetSyndicateId))
+        .limit(1);
+      const what = [
+        status !== undefined ? status : null,
+        planId !== undefined ? `plan ${planId}` : null,
+        autoRenew !== undefined ? `autoRenew ${autoRenew}` : null,
+      ].filter(Boolean).join(", ");
+      await serverAuditLog(req, {
+        action: status !== undefined ? "UPDATE_STATUS" : "UPDATE",
+        entity: "subscription",
+        entityId: id,
+        syndicateId: targetSyndicateId,
+        details: `${synd?.name ?? targetSyndicateId} (${what})`,
+      });
       res.json({ data: updated, message: "Mis à jour" });
     } catch (e) {
       sendRouteError(req, res, e);
@@ -1313,6 +1366,54 @@ router.post(
       }
       const sub = await assignTrial(syndicateId);
       res.status(201).json({ data: sub, message: "Essai gratuit activé" });
+    } catch (e) {
+      sendRouteError(req, res, e);
+    }
+  },
+);
+
+// ─── GET /subscriptions/invoices/all (super_admin — platform, read-only) ──
+// Like GET /subscriptions: the platform owner reads every condominium's invoices
+// (open first) to find what awaits a confirmation. Confirming one still requires
+// supervision of its condominium (PUT /subscriptions/invoices/:id/pay).
+
+router.get(
+  "/subscriptions/invoices/all",
+  requireAuth,
+  requireSuperAdmin,
+  async (req, res) => {
+    try {
+      const requested = Number.parseInt(String(req.query.limit ?? ""), 10);
+      const limit = Number.isInteger(requested) && requested >= 1 && requested <= 200 ? requested : 100;
+      const [rows, counts] = await Promise.all([
+        db
+          .select({
+            id: billingInvoicesTable.id,
+            syndicateId: billingInvoicesTable.syndicateId,
+            syndicateName: syndicatesTable.name,
+            amount: billingInvoicesTable.amount,
+            status: billingInvoicesTable.status,
+            description: billingInvoicesTable.description,
+            dueDate: billingInvoicesTable.dueDate,
+            paidAt: billingInvoicesTable.paidAt,
+            createdAt: billingInvoicesTable.createdAt,
+            paymentId: billingInvoicesTable.paymentId,
+          })
+          .from(billingInvoicesTable)
+          .leftJoin(syndicatesTable, eq(syndicatesTable.id, billingInvoicesTable.syndicateId))
+          .orderBy(
+            sql`case when ${billingInvoicesTable.status} = 'open' then 0 else 1 end`,
+            desc(billingInvoicesTable.createdAt),
+          )
+          .limit(limit),
+        db
+          .select({ status: billingInvoicesTable.status, n: sql<number>`count(*)::int` })
+          .from(billingInvoicesTable)
+          .groupBy(billingInvoicesTable.status),
+      ]);
+      const byStatus = Object.fromEntries(counts.map((c) => [c.status ?? "unknown", Number(c.n)]));
+      const total = counts.reduce((s, c) => s + Number(c.n), 0);
+      res.json({ data: rows, total, byStatus });
     } catch (e) {
       sendRouteError(req, res, e);
     }

@@ -47,13 +47,15 @@ export const NOTIFICATIONS = {
     },
     link: "/charges",
   },
+  // Sent to every management role, but only the syndic and the treasurer validate
+  // (requireFinanceAccess): « attend votre validation » misled the president and the council.
   "payment.toValidate": {
     title: { fr: "Paiement à valider", en: "Payment to validate", ar: "أداء في انتظار المصادقة", es: "Pago por validar" },
     message: {
-      fr: "Un paiement de {amount} MAD (appel {period}) a été déclaré et attend votre validation.",
-      en: "A payment of {amount} MAD (call {period}) was declared and awaits your validation.",
-      ar: "تم التصريح بأداء قدره {amount} درهم (النداء {period}) وهو في انتظار مصادقتكم.",
-      es: "Se ha declarado un pago de {amount} MAD (derrama {period}) que espera su validación.",
+      fr: "Un paiement de {amount} MAD (appel {period}) a été déclaré et attend la validation du syndic ou du trésorier.",
+      en: "A payment of {amount} MAD (call {period}) was declared and awaits validation by the property manager or the treasurer.",
+      ar: "تم التصريح بأداء قدره {amount} درهم (النداء {period}) وهو في انتظار مصادقة السانديك أو أمين المال.",
+      es: "Se ha declarado un pago de {amount} MAD (derrama {period}) que espera la validación del administrador o del tesorero.",
     },
     link: "/paiements",
     roles: FINANCE,
@@ -405,6 +407,16 @@ export const NOTIFICATIONS = {
     message: { fr: "{text}", en: "{text}", ar: "{text}", es: "{text}" },
     link: "/reclamations",
   },
+  "reserve.low": {
+    title: { fr: "Fonds de réserve insuffisant", en: "Reserve fund too low", ar: "صندوق الاحتياط غير كافٍ", es: "Fondo de reserva insuficiente" },
+    message: {
+      fr: "Le fonds de réserve de {syndicate} ({reserve} MAD) est inférieur au seuil de {months} mois de charges ({threshold} MAD). Une réunion extraordinaire est recommandée.",
+      en: "The reserve fund of {syndicate} ({reserve} MAD) is below the threshold of {months} months of charges ({threshold} MAD). An extraordinary meeting is recommended.",
+      ar: "صندوق الاحتياط لـ{syndicate} ({reserve} د.م.) أقل من حد {months} أشهر من التكاليف ({threshold} د.م.). يُوصى بعقد اجتماع استثنائي.",
+      es: "El fondo de reserva de {syndicate} ({reserve} MAD) es inferior al umbral de {months} meses de gastos ({threshold} MAD). Se recomienda una reunión extraordinaria.",
+    },
+    link: "/budget-previsionnel",
+  },
   "claim.declared": {
     title: { fr: "Sinistre déclaré : {type}", en: "Claim declared: {type}", ar: "تم التصريح بحادث: {type}", es: "Siniestro declarado: {type}" },
     message: { fr: "{description}", en: "{description}", ar: "{description}", es: "{description}" },
@@ -464,10 +476,28 @@ const PARAM_LABELS: Record<string, Record<string, Record<Lang, string>>> = {
     vandalisme: { fr: "vandalisme", en: "vandalism", ar: "تخريب", es: "vandalismo" },
     autre: { fr: "autre", en: "other", ar: "أخرى", es: "otro" },
   },
+  // « تم إنشاء «…» (attestation) » showed the category code of the generated document.
+  "document.generated:category": {
+    reglements: { fr: "règlement", en: "rules", ar: "نظام", es: "reglamento" },
+    statuts: { fr: "statuts", en: "articles", ar: "النظام الأساسي", es: "estatutos" },
+    pv: { fr: "procès-verbal", en: "minutes", ar: "محضر", es: "acta" },
+    juridique: { fr: "juridique", en: "legal", ar: "قانوني", es: "jurídico" },
+    finances: { fr: "finances", en: "finance", ar: "مالية", es: "finanzas" },
+    attestation: { fr: "attestation", en: "certificate", ar: "شهادة", es: "certificado" },
+  },
+  // « Ahmed Benali (president) a démissionné » showed the code of the council role.
+  "mandate.resigned:role": {
+    president: { fr: "président", en: "chair", ar: "الرئيس", es: "presidente" },
+    treasurer: { fr: "trésorier", en: "treasurer", ar: "أمين المال", es: "tesorero" },
+    secretary: { fr: "secrétaire", en: "secretary", ar: "الكاتب", es: "secretario" },
+    member: { fr: "membre du conseil", en: "council member", ar: "عضو المجلس", es: "miembro del consejo" },
+    committee_member: { fr: "membre du conseil", en: "council member", ar: "عضو المجلس", es: "miembro del consejo" },
+  },
 };
 
 /** An amount parameter written in the reader's language: « 1 250,50 » in French, « 1,250.50 » in English. */
-const AMOUNT_PARAM = /^(amount|remaining|total|balance)$/;
+// reserve and threshold: amounts of the reserve-fund alert (« 10040.00 » was shown raw).
+const AMOUNT_PARAM = /^(amount|remaining|total|balance|reserve|threshold)$/;
 function localAmount(v: unknown, lang: Lang) {
   const n = typeof v === "number" ? v : Number(String(v));
   if (!Number.isFinite(n) || String(v).trim() === "") return String(v);

@@ -836,7 +836,7 @@ export class Generator {
       if (status === "closed") path.push("closed");
       let prev: string | null = null;
       path.forEach((to, n) => {
-        b.add("claim_events", { claim_id: id, syndicate_id: c.sid, type: n === 0 ? "created" : "status_changed", from_status: prev, to_status: to, author_id: n === 0 ? reporter.id : c.admin.id, author_name: n === 0 ? reporter.name : c.admin.name, created_at: addDays(created, n) });
+        b.add("claim_events", { claim_id: id, syndicate_id: c.sid, type: n === 0 ? "created" : "status", from_status: prev, to_status: to, author_id: n === 0 ? reporter.id : c.admin.id, author_name: n === 0 ? reporter.name : c.admin.name, created_at: addDays(created, n) });
         prev = to;
       });
       if (r.chance(0.25)) {

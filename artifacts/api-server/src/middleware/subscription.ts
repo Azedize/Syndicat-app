@@ -64,8 +64,12 @@ export async function requireActiveSubscription(req: Request, res: Response, nex
     // No subscription at all is not a free pass: every syndicate receives a
     // trial at creation, so its absence means read-only until one exists.
     if (!subs.some((sub) => isWritableSubscription(sub))) {
+      // Only the syndic renews: a co-owner was told « renouvelez votre abonnement ».
+      const canRenew = user.role === "syndicate_admin";
       res.status(402).json({
-        error: "Abonnement expiré ou suspendu. Veuillez renouveler votre abonnement pour continuer.",
+        error: canRenew
+          ? "Abonnement expiré ou suspendu. Veuillez renouveler votre abonnement pour continuer."
+          : "L'abonnement de votre copropriété a expiré ou est suspendu : seul le syndic peut le renouveler. La consultation reste possible.",
         code: "SUBSCRIPTION_REQUIRED",
         upgradeUrl: "/abonnements",
       });

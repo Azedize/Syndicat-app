@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Linking,
   ScrollView,
@@ -138,13 +139,17 @@ export default function MeetingsScreen() {
     return map[key] ?? t("statusInProgress");
   };
 
+  // A « scheduled » meeting whose date has passed is not upcoming (a meeting dated 2025
+  // showed as « Prochaine réunion »).
+  const now = new Date();
+  const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const filtered = meetings.filter(
-    (m) => filter === "all" || m.status === filter,
+    (m) => filter === "all" || (filter === "scheduled" ? m.status === "scheduled" && (m.date ?? "").slice(0, 10) >= todayYmd : m.status === filter),
   );
   // Soonest first: the list itself comes newest first, so its first scheduled
   // meeting was the furthest one, not the next one.
   const upcoming = meetings
-    .filter((m) => m.status === "scheduled")
+    .filter((m) => m.status === "scheduled" && (m.date ?? "").slice(0, 10) >= todayYmd)
     .sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`));
   const meetingsLoading = dataLoading && meetings.length === 0;
 
@@ -179,6 +184,18 @@ export default function MeetingsScreen() {
     if (!newTitle.trim() || !newDate.trim() || saving) return;
     if (!isValidYmd(newDate)) { showToast({ type: "warning", title: t("error"), message: t("invalidDateFormat") }); return; }
     if (newTime.trim() && !isValidTime(newTime)) { showToast({ type: "warning", title: t("error"), message: t("invalidTimeFormat") }); return; }
+    // A past date may be a meeting recorded after it was held: asked, not refused.
+    if (newDate.trim() < todayYmd) {
+      Alert.alert(t("meetingPastDateTitle"), t("meetingPastDateMessage"), [
+        { text: t("cancel"), style: "cancel" },
+        { text: t("meetingSaveAnyway"), onPress: () => void createMeeting() },
+      ]);
+      return;
+    }
+    await createMeeting();
+  };
+
+  const createMeeting = async () => {
     setSaving(true);
     try {
       const res = await apiRequest<{ data: any }>(

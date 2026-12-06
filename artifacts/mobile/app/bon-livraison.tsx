@@ -24,6 +24,7 @@ import { useToast } from "@/context/ToastContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { parseAmount } from "@/lib/parseAmount";
 import { localDate } from "@/lib/localDate";
+import { currencyUnit } from "@/lib/currency";
 
 type FilterType = "all" | "sortie" | "entree";
 
@@ -79,7 +80,7 @@ function localize(key: keyof typeof STRINGS, lang: Language, replacements?: Reco
 
 function formatMoney(value: number, lang: Language) {
   const locale = lang === "ar" ? "ar-MA" : lang === "en" ? "en-US" : lang === "es" ? "es" : "fr-MA";
-  return `${value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
+  return `${value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currencyUnit(lang)}`;
 }
 
 function formatDate(value: string, lang: Language) {

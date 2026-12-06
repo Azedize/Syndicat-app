@@ -15,6 +15,18 @@ export const members = {
     if (params?.search) qs.set("search", params.search);
     return request<{ data: unknown[] }>(`/members?${qs}`);
   },
+  // Every member of the scope: the route pages its answer (50 by default), and
+  // a condominium can have more (up to 144 in the test data), who were then
+  // missing from the directory and could not be opened.
+  listAll: async () => {
+    const rows: unknown[] = [];
+    for (let page = 1; page <= 50; page++) {
+      const res = await request<{ data: unknown[]; total?: number; pages?: number }>(`/members?limit=200&page=${page}`);
+      rows.push(...(res.data ?? []));
+      if (!res.pages || page >= res.pages || (res.data ?? []).length === 0) break;
+    }
+    return { data: rows };
+  },
   get: (id: string) => request<{ data: unknown }>(`/members/${id}`),
   create: (data: unknown) =>
     request<{ data: unknown }>("/members", {

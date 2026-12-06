@@ -16,14 +16,16 @@ import {
 } from "react-native";
 import Modal from "@/components/ui/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "@/context/AuthContext";
 import { useBreakpoints } from "@/hooks/useBreakpoints";
 import { useColors } from "@/hooks/useColors";
 import { apiRequest } from "@/lib/api";
 import { useToast } from "@/context/ToastContext";
-import { useLanguage } from "@/context/LanguageContext";
+import { getLastLanguage, useLanguage } from "@/context/LanguageContext";
 import { ErrorState, LoadingState } from "@/components/DataState";
 import RoleGuard from "@/components/RoleGuard";
+import { currencyUnit, perPeriodUnit } from "@/lib/currency";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -83,6 +85,8 @@ type Invoice = {
   dueDate?: string | null;
   paidAt?: string | null;
   createdAt?: string | null;
+  syndicateId?: string;
+  syndicateName?: string | null;
 };
 
 type TabType = "plans" | "syndicats" | "facturation";
@@ -124,9 +128,11 @@ function fmt(p?: string | number | null): string {
   return parseFloat(String(p)).toLocaleString("fr-MA");
 }
 
+// In the reader's language: « 09 nov. 2027 » was shown on the Arabic and English screens.
 function fmtDate(d?: string | null): string {
   if (!d) return "—";
-  try { return new Date(d).toLocaleDateString("fr-MA", { day: "2-digit", month: "short", year: "numeric" }); }
+  const lang = getLastLanguage();
+  try { return new Date(d).toLocaleDateString(lang === "ar" ? "ar-MA" : lang, { day: "2-digit", month: "short", year: "numeric" }); }
   catch { return "—"; }
 }
 
@@ -185,6 +191,7 @@ function AbonnementsInner() {
   const [mySub, setMySub] = useState<MySub | null>(null);
   const [allSubs, setAllSubs] = useState<AllSub[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [invoiceCounts, setInvoiceCounts] = useState<{ total: number; open: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -205,11 +212,16 @@ function AbonnementsInner() {
         requests.push(apiRequest("/subscriptions/invoices", "GET", undefined, token));
       } else {
         requests.push(apiRequest("/subscriptions", "GET", undefined, token));
-        requests.push(Promise.resolve({ data: [] }));
+        // The billing tab was always empty for the platform owner (19 invoices awaited a confirmation).
+        requests.push(apiRequest("/subscriptions/invoices/all", "GET", undefined, token));
       }
       const [plansRes, subRes, invRes] = await Promise.all(requests);
       setPlans((plansRes.data ?? []).filter((p: Plan) => !p.isTrial));
-      if (isSuper) { setAllSubs(subRes.data ?? []); }
+      if (isSuper) {
+        setAllSubs(subRes.data ?? []);
+        setInvoices(invRes.data ?? []);
+        setInvoiceCounts({ total: invRes.total ?? 0, open: invRes.byStatus?.open ?? 0 });
+      }
       else { setMySub(subRes.data ?? null); setInvoices(invRes.data ?? []); }
     } catch {
       setError(t("subscriptionLoadErrorDescription"));
@@ -218,22 +230,6 @@ function AbonnementsInner() {
   }, [token, isSuper, t]);
 
   useEffect(() => { load(); }, [load]);
-
-  const handleSubscribe = async (planId: string) => {
-    try {
-      setSaving(true);
-      const syndicateId = isSuper && manageModal ? manageModal.syndicateId : undefined;
-      const supervisionQuery = isSuper && syndicateId
-        ? `?supervision=true&syndicateId=${encodeURIComponent(syndicateId)}`
-        : "";
-      await apiRequest(`/subscriptions${supervisionQuery}`, "POST", { planId, billingInterval, ...(syndicateId ? { syndicateId } : {}) }, token);
-      showToast({ type: "success", title: t("success"), message: t("subscriptionSuccess") });
-      setManageModal(null);
-      load(true);
-    } catch (e: any) {
-      showToast({ type: "error", title: t("error"), message: t("subscriptionActionError") });
-    } finally { setSaving(false); }
-  };
 
   const handleUpdateSub = async (subId: string, updates: Record<string, any>) => {
     try {
@@ -246,18 +242,20 @@ function AbonnementsInner() {
       setManageModal(null);
       load(true);
     } catch (e: any) {
-      showToast({ type: "error", title: t("error"), message: t("subscriptionActionError") });
+      showToast({ type: "error", title: t("error"), message: e?.message || t("subscriptionActionError") });
     } finally { setSaving(false); }
   };
 
-  const handlePayInvoice = async (invoiceId: string) => {
+  const handlePayInvoice = async (invoiceId: string, syndicateId?: string) => {
     try {
       setSaving(true);
-      await apiRequest(`/subscriptions/invoices/${invoiceId}/pay`, "PUT", {}, token);
+      // Confirming a payment is done in supervision of the invoice's condominium.
+      const scope = isSuper && syndicateId ? `?supervision=true&syndicateId=${encodeURIComponent(syndicateId)}` : "";
+      await apiRequest(`/subscriptions/invoices/${invoiceId}/pay${scope}`, "PUT", {}, token);
       showToast({ type: "success", message: t("invoicePaid") });
       load(true);
     } catch (e: any) {
-      showToast({ type: "error", title: t("error"), message: t("subscriptionActionError") });
+      showToast({ type: "error", title: t("error"), message: e?.message || t("subscriptionActionError") });
     } finally { setSaving(false); }
   };
 
@@ -302,9 +300,11 @@ function AbonnementsInner() {
         { key: "facturation", label: t("subscriptionInvoices"), icon: "file-text" },
       ];
 
-  const activeCount = allSubs.filter((s) => ["active", "trial"].includes(s.effectiveStatus)).length;
+  // The tiles split the total: active + trial + inactive (expired, suspended, cancelled) = total.
+  // « Active » used to count trials too, and « expired » left the cancelled ones out (49 + 1 + 13 ≠ 66).
+  const activeCount = allSubs.filter((s) => s.effectiveStatus === "active").length;
   const trialCount = allSubs.filter((s) => s.effectiveStatus === "trial").length;
-  const expiredCount = allSubs.filter((s) => s.isExpired).length;
+  const inactiveCount = allSubs.length - activeCount - trialCount;
   const mrr = allSubs
     .filter((s) => s.effectiveStatus === "active")
     .reduce((sum, s) => sum + Number(s.planPrice ?? 0), 0);
@@ -349,7 +349,7 @@ function AbonnementsInner() {
                  { label: t("subscriptionTotal"), value: allSubs.length.toString(), icon: "layers" as const, color: colors.tint },
                  { label: t("subscriptionActiveCount"), value: activeCount.toString(), icon: "check-circle" as const, color: colors.success },
                  { label: t("subscriptionTrialCount"), value: trialCount.toString(), icon: "gift" as const, color: "#5A4AD6" },
-                 { label: t("subscriptionExpiredCount"), value: expiredCount.toString(), icon: "alert-circle" as const, color: colors.danger },
+                 { label: t("subscriptionInactiveCount"), value: inactiveCount.toString(), icon: "alert-circle" as const, color: colors.danger },
                 { label: "MRR", value: `${(mrr / 1000).toFixed(0)}k`, icon: "dollar-sign" as const, color: colors.warning },
               ].map((k, i, arr) => (
                 <View key={k.label} style={[styles.kpiCell, i < arr.length - 1 ? { borderRightWidth: 1, borderRightColor: colors.border } : null]}>
@@ -444,8 +444,8 @@ function AbonnementsInner() {
               <CurrentPlanCard sub={mySub} colors={colors} t={t} />
             )}
 
-            {/* Billing interval toggle */}
-            {isAdmin && (
+            {/* Billing interval toggle — only when a plan has a yearly price in the database */}
+            {isAdmin && !isSuper && plans.some((p) => Number(p.yearlyPrice ?? 0) > 0) && (
               <View style={[styles.intervalToggle, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.intervalLabel, { color: colors.mutedForeground }]}>{t("subscriptionBillingLabel")}</Text>
                 {(["monthly", "yearly"] as const).map((iv) => (
@@ -472,7 +472,7 @@ function AbonnementsInner() {
               const isCurrent = mySub?.planId === plan.id;
               const pc = plan.color ?? ["#5A4AD6","#5A4AD6",colors.success,colors.warning,"#C2456E"][idx % 5];
               const price = billingInterval === "yearly" ? plan.yearlyPrice : plan.price;
-              const priceLabel = billingInterval === "yearly" ? "MAD/an" : "MAD/mois";
+              const priceLabel = perPeriodUnit(getLastLanguage(), billingInterval === "yearly" ? "year" : "month");
               const iconName = PLAN_ICONS[plan.name] ?? "star";
               const isEnterprise = plan.name === "Enterprise";
 
@@ -540,7 +540,8 @@ function AbonnementsInner() {
                     </View>
                   )}
 
-                  {isAdmin && !isCurrent && (
+                  {/* A super admin has no condominium of its own: it changes a plan from « Gérer ». */}
+                  {isAdmin && !isSuper && !isCurrent && (
                     <TouchableOpacity
                       style={[styles.upgradeBtn, { backgroundColor: isEnterprise ? "transparent" : pc, borderColor: pc, borderWidth: isEnterprise ? 1.5 : 0 }]}
                       onPress={() => {
@@ -557,7 +558,18 @@ function AbonnementsInner() {
                              .replace("{interval}", billingInterval === "yearly" ? t("subscriptionYearly") : t("subscriptionMonth")),
                           [
                              { text: t("subscriptionCancel"), style: "cancel" },
-                             { text: t("subscriptionConfirm"), onPress: () => handleSubscribe(plan.id) },
+                             // POST /subscriptions needs a payment method and an idempotency key
+                             // (it always failed from here): the payment screen handles both.
+                             { text: t("subscriptionConfirm"), onPress: async () => {
+                               await AsyncStorage.setItem("@mizan_pending_plan", JSON.stringify({
+                                 planId: plan.id, planName: plan.name, planColor: plan.color ?? undefined,
+                                 planPrice: plan.price != null ? String(plan.price) : undefined,
+                                 planYearlyPrice: plan.yearlyPrice != null ? String(plan.yearlyPrice) : undefined,
+                                 planInterval: billingInterval,
+                                 source: "change",
+                               }));
+                               router.push("/payment" as any);
+                             } },
                           ]
                         );
                       }}
@@ -578,6 +590,11 @@ function AbonnementsInner() {
         {/* ── FACTURATION tab ───────────────────────────────────────────── */}
         {tab === "facturation" && (
           <>
+            {isSuper && invoiceCounts ? (
+              <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
+                {t("subscriptionInvoicesSummary").replace("{total}", fmt(invoiceCounts.total)).replace("{open}", String(invoiceCounts.open))}
+              </Text>
+            ) : null}
             {invoices.length === 0 && !isSuper ? (
               <View style={styles.empty}>
                 <Feather name="file-text" size={32} color={colors.mutedForeground} />
@@ -590,6 +607,9 @@ function AbonnementsInner() {
                 <View key={inv.id} style={[styles.invoiceCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   <View style={styles.invoiceRow}>
                     <View style={{ flex: 1, gap: 3 }}>
+                      {isSuper && inv.syndicateName ? (
+                        <Text style={[styles.invoiceDate, { color: colors.primary }]} numberOfLines={1}>{inv.syndicateName}</Text>
+                      ) : null}
                       <Text style={[styles.invoiceDesc, { color: colors.foreground }]} numberOfLines={2}>
                          {inv.description ?? t("subscriptionInvoiceDescription")}
                       </Text>
@@ -598,7 +618,7 @@ function AbonnementsInner() {
                       </Text>
                     </View>
                     <View style={{ alignItems: "flex-end", gap: 4 }}>
-                      <Text style={[styles.invoiceAmt, { color: colors.foreground }]}>{fmt(inv.amount)} MAD</Text>
+                      <Text style={[styles.invoiceAmt, { color: colors.foreground }]}>{fmt(inv.amount)} {currencyUnit(getLastLanguage())}</Text>
                       <View style={[styles.chip, { backgroundColor: stCfg.color + "18" }]}>
                         <Text style={[styles.chipText, { color: stCfg.color }]}>{invoiceStatusLabel(inv.status, t)}</Text>
                       </View>
@@ -607,7 +627,12 @@ function AbonnementsInner() {
                   {isSuper && inv.status === "open" && (
                     <TouchableOpacity
                       style={[styles.payBtn, { borderColor: colors.success + "40", backgroundColor: colors.success + "10" }]}
-                      onPress={() => handlePayInvoice(inv.id)}
+                      onPress={() => Alert.alert(t("subscriptionMarkPaid"),
+                        t("subscriptionMarkPaidConfirm").replace("{amount}", fmt(inv.amount)).replace("{name}", inv.syndicateName ?? ""),
+                        [
+                          { text: t("subscriptionCancel"), style: "cancel" },
+                          { text: t("subscriptionConfirm"), onPress: () => handlePayInvoice(inv.id, inv.syndicateId) },
+                        ])}
                       disabled={saving}
                     >
                       <Feather name="check-circle" size={13} color={colors.success} />
@@ -676,7 +701,9 @@ function AbonnementsInner() {
                 onPress={() => {
                    Alert.alert(t("subscriptionConfirm"), t("subscriptionChangePlan"), [
                      { text: t("subscriptionCancel"), style: "cancel" },
-                     { text: t("subscriptionConfirm"), onPress: () => handleSubscribe(selectedPlanId) },
+                     // POST /subscriptions only opens a payment (idempotency key required): it always failed here.
+                     // The platform owner changes the plan in place (PUT planId, super admin only).
+                     { text: t("subscriptionConfirm"), onPress: () => manageModal && handleUpdateSub(manageModal.id, { planId: selectedPlanId }) },
                   ]);
                 }}
                 disabled={saving}
@@ -696,7 +723,8 @@ function AbonnementsInner() {
                  { label: t("subscriptionSuspend"), status: "suspended", color: colors.danger, icon: "pause-circle" as const },
                  { label: t("subscriptionReactivate"), status: "active", color: colors.success, icon: "play-circle" as const },
                  { label: t("subscriptionCancelledAction"), status: "cancelled", color: "#6A6680", icon: "x-circle" as const },
-              ].map((a) => (
+              // No action that only repeats the current state (« Réactiver » an active subscription).
+              ].filter((a) => a.status !== (manageModal?.effectiveStatus ?? manageModal?.status)).map((a) => (
                 <TouchableOpacity
                   key={a.status}
                   style={[styles.actionBtn, { borderColor: a.color + "40", backgroundColor: a.color + "10" }]}
